@@ -1,0 +1,139 @@
+/* 1rem = 1 % de la largeur d'un écran 16/9. CSS volontairement simple : vieux navigateurs de télé. */
+.tele { overflow: hidden; height: 100vh; font-size: 2rem; }
+.tele #fond, .tele #reactions, .tele #confettis { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.tele #fond { background: repeating-conic-gradient(from 0deg at 50% 50%, var(--fond) 0 10deg, var(--fond2) 10deg 20deg); }
+.tele #cadre { position: absolute; top: 50%; left: 50%; width: 100rem; height: 56.25rem; margin: -28.125rem 0 0 -50rem; }
+.tele #scene, .tele .ecran { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.tele .attente { position: absolute; top: 45%; left: 15%; width: 70%; text-align: center; font-size: 2.6rem; }
+.tele h1 { font-size: 4.6rem; }
+.tele .avatar .oeil { transform-box: fill-box; transform-origin: center; animation: cligne 4.5s infinite; }
+.tele .perso:nth-child(odd) .oeil { animation-delay: 1.7s; }
+@keyframes cligne { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
+
+.tele #son { position: absolute; z-index: 5; top: 0.8rem; left: 50%; width: 38rem; margin-left: -18rem; padding: 0.7rem; font-size: 1.6rem; background: var(--encre); color: #fff; border: 0; border-radius: 3rem; }
+.tele #bandeau { position: absolute; z-index: 3; top: 2rem; left: 3rem; right: 3rem; display: flex; justify-content: space-between; align-items: center; font-size: 1.9rem; }
+.tele #bandeau .logo { font-size: 2.8rem; }
+.tele #bandeau span:last-child:not(.logo) { background: var(--encre); color: #fff; border-radius: 2rem; padding: 0.7rem 1.6rem 0.5rem; }
+.tele #coin { position: absolute; z-index: 3; right: 2.5rem; bottom: 2.5rem; width: 9rem; text-align: center; background: #fff; border: 0.4rem solid var(--encre); border-radius: 1.2rem; overflow: hidden; }
+.tele #coin:empty { display: none; }
+.tele #coin b { display: block; margin-top: -0.4rem; padding-bottom: 0.2rem; font-family: 'Titan One'; font-weight: 400; letter-spacing: 0.1em; }
+.tele .qr { display: block; width: 100%; }
+
+/* Salon */
+.tele .entree { position: absolute; top: 4rem; left: 4rem; width: 38rem; }
+.tele .entree .logo { font-size: 10.4rem; line-height: 0.92; transform: rotate(-3deg); }
+.tele .ticket { display: flex; align-items: center; margin-top: 3rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; padding: 1rem; box-shadow: 0 0.8rem 0 var(--encre); }
+.tele .ticket .qr { width: 18rem; flex: none; }
+.tele .ticket div { flex: 1; min-width: 0; padding-left: 0.6rem; font-size: 1.7rem; line-height: 1.35; }
+.tele .ticket .url { overflow-wrap: anywhere; word-break: break-word; font-weight: 800; }
+.tele .ticket b { display: block; font: 400 4.6rem/1.1 'Titan One'; letter-spacing: 0.06em; }
+.tele .discret { margin-top: 2.4rem; background: none; border: 0; text-decoration: underline; font-size: 1.6rem; padding: 0.4rem; }
+.tele .salle { position: absolute; top: 5rem; left: 46rem; width: 51rem; text-align: center; }
+.tele #monde { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 1.6rem; }
+.tele .perso { text-align: center; font-size: 1.9rem; }
+.tele .perso b { display: block; margin-top: 0.4rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tele #monde .perso { height: 15.2rem; }
+.tele #monde .avatar { width: 11rem; margin: 0 auto; animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.tele .vide i { display: block; width: 10rem; height: 10rem; margin: 0.6rem auto; border: 0.4rem dashed var(--encre); border-radius: 50%; opacity: 0.3; }
+@keyframes saute { 0% { transform: translateY(6rem) scale(0.2); } 100% { transform: none; } }
+.tele #consigne { margin-top: 1.4rem; font-size: 2.3rem; font-weight: 800; }
+.tele #regles { margin-top: 1rem; }
+.tele #regles span { display: inline-block; margin: 0.4rem; padding: 0.7rem 1.4rem 0.5rem; background: #fff; border: 0.3rem solid var(--encre); border-radius: 2rem; font-size: 1.6rem; }
+.tele #regles span:first-child { background: var(--encre); color: #fff; }
+
+/* Roue */
+.tele .disque { position: absolute; left: 4rem; top: 5.2rem; width: 49rem; height: 49rem; }
+.tele .disque svg { width: 100%; height: 100%; display: block; }
+.tele .disque text { font-family: 'Titan One'; fill: var(--encre); }
+.tele .passe { opacity: 0.3; }
+.tele .fleche { position: absolute; top: -1.6rem; left: 50%; width: 0; height: 0; margin-left: -2.4rem; border: 2.4rem solid transparent; border-top: 5rem solid #fff; border-bottom: 0; transform-origin: 50% 0; filter: drop-shadow(0 0.4rem 0 var(--encre)) drop-shadow(0 0 0.15rem var(--encre)); }
+.tele .cote { position: absolute; left: 57rem; top: 14rem; width: 39rem; }
+.tele .cote p { font-size: 2.6rem; margin-bottom: 1rem; }
+.tele .cote h1 { font-size: 5.4rem; overflow-wrap: break-word; }
+.tele .elu { animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); margin-top: -4rem; }
+.tele .elu .avatar { width: 21rem; margin-bottom: 1rem; }
+
+/* Action ou vérité */
+.tele .choix { width: 100vw; height: 100vh; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; background: var(--encre); }
+.tele .moitie { position: absolute; top: 0; width: 64%; height: 100%; display: flex; align-items: center; color: #fff; }
+.tele .moitie span { font: 400 8.6rem/1 'Titan One'; -webkit-text-stroke: 0.8rem var(--encre); paint-order: stroke fill; }
+.tele .moitie.action { left: 0; background: var(--action); clip-path: polygon(0 0, 88% 0, 68% 100%, 0 100%); animation: gauche 0.5s cubic-bezier(0.2, 1.2, 0.4, 1); padding-left: 5rem; }
+.tele .moitie.verite { right: 0; background: var(--verite); clip-path: polygon(32% 0, 100% 0, 100% 100%, 12% 100%); animation: droite 0.5s cubic-bezier(0.2, 1.2, 0.4, 1); justify-content: flex-end; padding-right: 5rem; }
+@keyframes gauche { 0% { transform: translateX(-100%); } }
+@keyframes droite { 0% { transform: translateX(100%); } }
+.tele .vedette { position: absolute; top: 50%; left: 50%; width: 60rem; height: 44rem; margin: -20rem 0 0 -30rem; text-align: center; }
+.tele .vedette .avatar { width: 24rem; margin: 0 auto 6rem; animation: hesite 1.8s ease-in-out infinite; }
+.tele .vedette h1 { display: inline-block; padding: 1.4rem 2.6rem 1.2rem; font-size: 3.6rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+@keyframes hesite { 0%, 100% { transform: rotate(-9deg) translateX(-1.5rem); } 50% { transform: rotate(9deg) translateX(1.5rem); } }
+
+/* Carte en bulle de BD */
+.tele .heros { position: absolute; left: 4rem; top: 15rem; width: 25rem; text-align: center; font-size: 3rem; }
+.tele .heros .avatar { animation: parle 0.9s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.tele .heros b { display: block; margin-top: 1rem; font: 400 3rem/1.1 'Titan One'; }
+@keyframes parle { 0% { transform: scale(1.03, 0.97); } 100% { transform: scale(0.98, 1.03) rotate(1.5deg); } }
+.tele .bulle { position: absolute; left: 33rem; top: 8rem; width: 54rem; min-height: 32rem; padding: 2.6rem 3.4rem; background: #fff; border: 0.6rem solid var(--encre); border-radius: 4rem; animation: bulle 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); transform-origin: 0 60%; }
+.tele .bulle::before, .tele .bulle::after { content: ''; position: absolute; top: 15rem; left: -5rem; border: solid transparent; border-width: 1rem 5rem 4rem 0; border-right-color: var(--encre); }
+.tele .bulle::after { left: -3.4rem; top: 15.7rem; border-width: 0.6rem 3.9rem 3rem 0; border-right-color: #fff; }
+@keyframes bulle { 0% { transform: scale(0.1) rotate(-8deg); } }
+.tele .bulle h2 { font-size: 5rem; margin-bottom: 1.4rem; }
+.tele .bulle.action h2, .tele .gage h2 { color: var(--action); }
+.tele .bulle.verite h2 { color: var(--verite); }
+.tele .bulle p { font-weight: 700; line-height: 1.22; }
+.tele .bulle .grand { font-size: 4.4rem; }
+.tele .bulle .moyen { font-size: 3.6rem; }
+.tele .bulle .petit { font-size: 3rem; }
+.tele .cible { position: absolute; right: 3rem; top: -4rem; width: 11rem; }
+.tele .pied { display: flex; align-items: center; margin-top: 1.4rem; }
+.tele #chrono { display: flex; align-items: center; flex: none; font-size: 2.2rem; }
+.tele #chrono:empty { display: none; }
+.tele #chrono svg { width: 9rem; margin-right: 1.4rem; }
+.tele #chrono text { font-family: 'Titan One'; fill: var(--encre); }
+.tele #note { position: absolute; bottom: 4rem; left: 12rem; width: 72rem; text-align: center; font-size: 2.5rem; font-weight: 800; }
+.tele .carte #note { position: static; width: auto; flex: 1; font-size: 2.2rem; line-height: 1.2; text-align: left; color: #c42617; }
+.tele .carte #note:empty { display: none; }
+.tele .gage .heros .avatar { animation: tremble 0.25s linear infinite; }
+@keyframes tremble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+
+/* Vote */
+.tele .vote, .tele .verdict, .tele .recap { text-align: center; }
+.tele .vote .rappel { position: absolute; top: 8rem; left: 15rem; width: 70rem; font-size: 2.1rem; }
+.tele .vote h1 { position: absolute; top: 14rem; left: 8rem; width: 84rem; font-size: 5rem; }
+.tele #urne { position: absolute; top: 27rem; left: 6rem; width: 88rem; display: flex; justify-content: center; }
+.tele #urne .perso { width: 12.4rem; padding: 0 0.6rem; }
+.tele #urne .geant { width: 18rem; }
+.tele #urne em { font-style: normal; font-size: 1.6rem; }
+.tele .pense .avatar { opacity: 0.55; animation: hesite 1.6s ease-in-out infinite; }
+.tele .pret .avatar { animation: saute 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.tele .tampon { display: inline-block; margin-top: 13rem; padding: 2rem 4rem 1.6rem; font: 400 9rem/1 'Titan One'; background: #fff; border: 1rem solid; border-radius: 2rem; transform: rotate(-5deg); animation: tampon 0.35s cubic-bezier(0.5, 0, 0.9, 0.6); }
+.tele .tampon.oui { color: #12834f; }
+.tele .tampon.non { color: #d32718; }
+@keyframes tampon { 0% { transform: rotate(8deg) scale(4); opacity: 0; } }
+.tele .camps { display: flex; justify-content: center; margin-top: 4rem; font: 400 3rem/1 'Titan One'; }
+.tele .camps > div { width: 36rem; }
+.tele .camps b { font-weight: 400; }
+.tele .camps span { display: flex; justify-content: center; margin-top: 1rem; }
+.tele .camps .avatar { width: 7rem; margin: 0 0.3rem; }
+
+/* Récap */
+.tele .recap h1 { margin-top: 4.6rem; font-size: 6rem; }
+.tele .bilan { margin-top: 0.4rem; font-size: 2.2rem; }
+.tele .titres { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; width: 82rem; height: 40rem; margin: 0.6rem auto 0; }
+.tele .titre { width: 19.5rem; margin: 0.5rem; padding: 1rem 0.6rem; background: #fff; border: 0.4rem solid var(--encre); border-radius: 2rem; animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+.tele .titre .avatar { width: 8.4rem; margin: 0 auto; }
+.tele .titre b, .tele .titre em { display: block; font-style: normal; font-size: 1.6rem; }
+.tele .titre strong { display: block; margin: 0.2rem 0; font: 400 2rem/1.1 'Titan One'; }
+.tele .n2 .titre, .tele .n3 .titre, .tele .n4 .titre { width: 25rem; padding: 2rem 1rem; }
+.tele .n4 { width: 60rem; }
+.tele .n4 .titre { padding: 0.6rem; }
+.tele .n2 .avatar, .tele .n3 .avatar { width: 16rem; }
+
+/* Réactions */
+.tele #reactions div { position: absolute; bottom: 0; width: 9rem; animation: monte 2.6s ease-out forwards; }
+.tele #reactions i { font-style: normal; font-size: 6.4rem; line-height: 1; }
+.tele #reactions .avatar { width: 4rem; margin-top: -1.6rem; }
+@keyframes monte { 0% { transform: translateY(100%) scale(0.4); } 25% { transform: translateY(-14rem) scale(1.15); } 80% { opacity: 1; } 100% { transform: translateY(-32rem) rotate(10deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tele *, .tele *::before { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+  .tele #reactions div { animation-duration: 2.6s !important; }
+}

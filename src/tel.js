@@ -1,0 +1,382 @@
+import { ouvreTel } from './net/index.js'
+import { DUREES, EMOJIS, MAX_JOUEURS, MIN_JOUEURS, joueur, joueurDuTel, nettoieNom } from './engine.js'
+import { NIVEAUX, THEMES } from './contenu.js'
+import { AVATARS, avatar } from './avatars.js'
+import { esc, garde, lis, resteAllume } from './outils.js'
+
+let app
+let code
+let canal
+let g = null
+let tele = null
+let charge = false
+let menu = false
+let secours = false // l'hôte joue à la place de quelqu'un
+let ajout = false // fenêtre d'ajout d'un joueur
+let sur = '' // action en attente de confirmation
+let edite = false
+let erreur = ''
+let dernierTour = ''
+let dernierEmoji = 0
+const profil = lis('tp-profil') ?? { nom: '', avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)].id }
+const nouveau = { nom: '', avatar: '' }
+
+let tel = lis('tp-tel')
+if (!tel) {
+  tel = 't' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36)).join('')
+  garde('tp-tel', tel)
+}
+
+export function lanceTel(racine, c) {
+  app = racine
+  document.body.className = 'tel'
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]')
+    if (b && !b.disabled) agit(b.dataset.a, b.dataset.v, b)
+  })
+  app.addEventListener('submit', (e) => {
+    e.preventDefault()
+    agit(e.target.dataset.f)
+  })
+  app.addEventListener('input', (e) => {
+    if (e.target.name === 'nom') profil.nom = e.target.value
+    if (e.target.name === 'nouveau') nouveau.nom = e.target.value
+    if (e.target.name === 'code') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '')
+  })
+  if (c) entre(c)
+  else affiche()
+}
+
+function entre(c) {
+  code = c
+  history.replaceState(null, '', location.pathname + '?c=' + c + (location.hash === '#tel' ? '#tel' : ''))
+  resteAllume()
+  canal = ouvreTel(code, tel, {
+    surEtat: (e) => {
+      const avant = g
+      g = e
+      charge = true
+      if (g) vibre(avant)
+      affiche()
+    },
+    surTele: (t) => {
+      tele = t
+      affiche()
+    },
+  })
+  affiche()
+}
+
+function vibre(avant) {
+  const cle = g.tour + g.phase
+  if (cle === dernierTour) return
+  dernierTour = cle
+  if (avant?.tour !== g.tour || avant?.phase !== g.phase) secours = false
+  const moi = joueurDuTel(g, tel)
+  if (!moi || !avant) return
+  const pourMoi = (g.phase === 'choix' && g.actif === moi.id) || (g.phase === 'vote' && g.vote.votants.includes(moi.id))
+  if (pourMoi) navigator.vibrate?.([80, 60, 120])
+}
+
+const envoie = (m) => canal.envoie(m)
+const enJeu = (m) => envoie({ ...m, tour: g.tour, phase: g.phase })
+
+function agit(a, v) {
+  erreur = ''
+  if (a + (v ?? '') !== sur) sur = ''
+  switch (a) {
+    case 'code': {
+      const c = app.querySelector('[name=code]').value
+      if (c.length !== 4) erreur = 'Le code fait quatre lettres.'
+      else return entre(c)
+      break
+    }
+    case 'autreCode':
+      canal?.ferme()
+      canal = null
+      code = null
+      g = null
+      charge = false
+      history.replaceState(null, '', location.pathname + '#tel')
+      break
+    case 'avatar':
+      profil.avatar = v
+      break
+    case 'entrer': {
+      const nom = nettoieNom(profil.nom)
+      if (!nom) {
+        erreur = 'Choisis un pseudo pour entrer.'
+        break
+      }
+      const pris = g.joueurs.find((j) => j.nom.toLowerCase() === nom.toLowerCase() && j.tel !== tel)
+      if (pris?.tel && (g.enLigne.includes(pris.id) || edite)) {
+        erreur = `${nom} est déjà pris.`
+        break
+      }
+      garde('tp-profil', { nom, avatar: avatarOk() })
+      envoie({ t: edite ? 'profil' : 'rejoindre', nom, avatar: avatarOk() })
+      edite = false
+      break
+    }
+    case 'editer': {
+      const moi = joueurDuTel(g, tel)
+      Object.assign(profil, { nom: moi.nom, avatar: moi.avatar })
+      edite = true
+      break
+    }
+    case 'annuler':
+      edite = false
+      break
+    case 'regler': {
+      const [cle, val] = v.split(':')
+      envoie({ t: 'regler', cle, val: { niveau: +val, duree: +val, alcool: val === '1', anonyme: val === '1' }[cle] ?? val })
+      return
+    }
+    case 'ouvreAjout':
+      ajout = true
+      nouveau.nom = ''
+      nouveau.avatar = ''
+      break
+    case 'fermeAjout':
+      ajout = false
+      break
+    case 'avatarNouveau':
+      nouveau.avatar = v
+      break
+    case 'ajouter': {
+      const nom = nettoieNom(nouveau.nom)
+      if (!nom) erreur = 'Écris un prénom.'
+      else if (g.joueurs.some((j) => j.nom.toLowerCase() === nom.toLowerCase())) erreur = `${nom} est déjà pris.`
+      else {
+        envoie({ t: 'ajouter', nom, avatar: nouveau.avatar || libres()[0].id })
+        ajout = false
+      }
+      break
+    }
+    case 'menu':
+      menu = !menu
+      break
+    case 'secours':
+      secours = !secours
+      break
+    // Ces boutons demandent un second appui.
+    case 'retirer':
+    case 'donnerHote':
+    case 'terminer':
+    case 'absent':
+      if (sur !== a + (v ?? '')) {
+        sur = a + (v ?? '')
+        break
+      }
+      sur = ''
+      if (a === 'terminer' || a === 'absent') menu = false
+      if (a === 'absent') enJeu({ t: a })
+      else envoie({ t: a, id: v })
+      break
+    case 'prendreHote':
+    case 'demarrer':
+    case 'rejouer':
+      envoie({ t: a })
+      return
+    case 'emoji':
+      if (Date.now() - dernierEmoji < 350) return
+      dernierEmoji = Date.now()
+      navigator.vibrate?.(15)
+      envoie({ t: 'reaction', val: v })
+      return
+    default:
+      enJeu({ t: a, ...(v !== undefined && { val: v }) })
+      return
+  }
+  affiche()
+}
+
+const libres = () => AVATARS.filter((a) => !g?.joueurs.some((j) => j.avatar === a.id && j.tel !== tel))
+const avatarOk = () => (libres().some((a) => a.id === profil.avatar) ? profil.avatar : libres()[0].id)
+
+/* ---------- Affichage ---------- */
+
+let dernierHtml = ''
+function affiche() {
+  document.body.dataset.niveau = g?.niveau ?? 0
+  const html = ecran()
+  if (html === dernierHtml) return
+  dernierHtml = html
+  const f = document.activeElement
+  const champ = f?.name && { n: f.name, d: f.selectionStart }
+  const y = scrollY
+  const yf = app.querySelector('.feuille')?.scrollTop
+  app.innerHTML = html
+  scrollTo(0, y)
+  if (yf) app.querySelector('.feuille')?.scrollTo(0, yf)
+  if (champ) {
+    const n = app.querySelector(`[name=${champ.n}]`)
+    n?.focus()
+    n?.setSelectionRange(champ.d, champ.d)
+  }
+}
+
+const page = (html, classe = '') => `<main class="page ${classe}">${html}</main>`
+const bouton = (a, texte, classe = '', v) => `<button class="btn ${classe}" data-a="${a}"${v !== undefined ? ` data-v="${v}"` : ''}>${texte}</button>`
+const faute = () => (erreur ? `<p class="erreur" role="alert">${esc(erreur)}</p>` : '')
+const nomDe = (id) => esc(joueur(g, id)?.nom)
+
+function ecran() {
+  if (!code)
+    return page(
+      `<h1 class="logo">Total<br>Party</h1><form data-f="code"><label for="code">Le code affiché sur la télé</label><input id="code" name="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">${faute()}<button class="btn jaune">Rejoindre</button></form><a href="#tele">Cet écran est la télé</a>`,
+      'centre',
+    )
+  if (!charge) return page('<p>Connexion…</p>', 'centre')
+  if (!g) return page(`<h1>Aucun salon ${code}</h1><p>Vérifie le code affiché sur la télé.</p>${bouton('autreCode', 'Entrer un autre code', 'jaune')}`, 'centre')
+  if (!tele) return page(`<h1>La télé est déconnectée</h1><p>Rouvre TotalParty dessus : la partie reprendra où elle en était.</p>${bouton('autreCode', 'Entrer un autre code')}`, 'centre')
+  const moi = joueurDuTel(g, tel)
+  if (!moi) return ecranProfil()
+  if (g.phase === 'lobby') {
+    if (edite) return ecranProfil()
+    return (g.hote === moi.id ? salonHote(moi) : salonInvite(moi)) + (ajout ? feuilleAjout() : '')
+  }
+  return ecranJeu(moi) + (ajout ? feuilleAjout() : menu && g.hote === moi.id ? feuilleMenu() : '')
+}
+
+const grille = (action, choisi, liste) =>
+  `<div class="grille">${AVATARS.map((a) => {
+    const pris = !liste.includes(a)
+    return `<button type="button" data-a="${action}" data-v="${a.id}" aria-label="${a.nom}" aria-pressed="${choisi === a.id}" ${pris ? 'disabled' : ''}>${avatar(a.id)}</button>`
+  }).join('')}</div>`
+
+function ecranProfil() {
+  if (!edite && g.joueurs.length >= MAX_JOUEURS && !g.joueurs.some((j) => !g.enLigne.includes(j.id)))
+    return page(`<h1>C'est complet</h1><p>Il y a déjà ${MAX_JOUEURS} joueurs. L'hôte peut en retirer un depuis son téléphone.</p>`, 'centre')
+  const a = avatarOk()
+  return page(`<form data-f="entrer"><div class="moi">${avatar(a)}</div>
+    <label for="nom">Ton pseudo</label><input id="nom" name="nom" maxlength="14" autocomplete="off" value="${esc(profil.nom)}">
+    ${faute()}<h2>Ton personnage</h2>${grille('avatar', a, libres())}
+    <div class="bas"><button class="btn jaune">${edite ? 'Enregistrer' : 'Entrer dans la partie'}</button>${edite ? '<button type="button" class="btn" data-a="annuler">Annuler</button>' : ''}</div></form>`)
+}
+
+const choix = (cle, val, actuel, titre, desc = '') =>
+  `<button class="choix" data-a="regler" data-v="${cle}:${val}" aria-pressed="${actuel}"><b>${titre}</b>${desc ? `<span>${desc}</span>` : ''}</button>`
+const bascule = (cle, actif, titre, desc) =>
+  `<button class="bascule" data-a="regler" data-v="${cle}:${actif ? 0 : 1}" role="switch" aria-checked="${actif}"><span><b>${titre}</b>${desc}</span><i></i></button>`
+
+function listeJoueurs() {
+  return `<ul class="joueurs">${g.joueurs
+    .map((j) => {
+      const h = j.id === g.hote
+      const info = h ? 'Hôte' : !j.tel ? 'Sans téléphone' : g.enLigne.includes(j.id) ? '' : 'Déconnecté'
+      return `<li>${avatar(j.avatar)}<span><b>${esc(j.nom)}</b>${info}</span>${
+        h ? '' : `${j.tel ? bouton('donnerHote', sur === 'donnerHote' + j.id ? 'Sûr ?' : 'Nommer hôte', 'mini', j.id) : ''}${bouton('retirer', sur === 'retirer' + j.id ? 'Sûr ?' : 'Retirer', 'mini rouge', j.id)}`
+      }</li>`
+    })
+    .join('')}</ul>${g.joueurs.length < MAX_JOUEURS ? bouton('ouvreAjout', 'Ajouter un joueur') : ''}`
+}
+
+function salonHote() {
+  const manque = g.joueurs.length < MIN_JOUEURS ? 'Il faut au moins deux joueurs' : !g.themes.length ? 'Coche au moins un thème' : ''
+  return page(`
+    <h1>Prépare la partie</h1>
+    <h2>Joueurs</h2>${listeJoueurs()}
+    <button class="lien" data-a="editer">Changer mon pseudo ou mon personnage</button>
+    <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', 'Votes et réactions')}</div>
+    <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, n.desc)).join('')}</div>
+    <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('theme', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
+    <h2>Durée</h2><div class="rang trois">${DUREES.map((d) => choix('duree', d, g.duree === d, d ? d + ' min' : 'Sans fin')).join('')}</div>
+    <h2>Options</h2>${bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}${g.mode === 'tous' ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}
+    <div class="bas"><button class="btn jaune" data-a="demarrer" ${manque ? 'disabled' : ''}>${manque || 'Lancer la partie'}</button></div>`)
+}
+
+const hotePerdu = () =>
+  g.enLigne.includes(g.hote) ? '' : `<div class="alerte"><p>${nomDe(g.hote)} n'est plus connecté.</p>${bouton('prendreHote', 'Devenir l’hôte')}</div>`
+
+function salonInvite(moi) {
+  return page(`<div class="moi">${avatar(moi.avatar)}</div><h1>${esc(moi.nom)}, c'est bon !</h1><p>${nomDe(g.hote)} prépare la partie. Regarde la télé.</p>${hotePerdu()}${bouton('editer', 'Changer de personnage')}`, 'centre')
+}
+
+function feuilleAjout() {
+  const l = AVATARS.filter((a) => !g.joueurs.some((j) => j.avatar === a.id))
+  return `<div class="voile"><form class="feuille" data-f="ajouter"><h2>Ajouter un joueur</h2><label for="nouveau">Prénom</label><input id="nouveau" name="nouveau" maxlength="14" autocomplete="off" value="${esc(nouveau.nom)}">${faute()}${grille('avatarNouveau', nouveau.avatar || l[0].id, l)}<div class="bas"><button class="btn jaune">Ajouter</button><button type="button" class="btn" data-a="fermeAjout">Annuler</button></div></form></div>`
+}
+
+function feuilleMenu() {
+  const tourEnCours = g.actif && ['choix', 'carte', 'vote', 'gage'].includes(g.phase)
+  return `<div class="voile"><div class="feuille"><h2>Gérer la partie</h2>${listeJoueurs()}
+    ${tourEnCours ? bouton('absent', sur === 'absent' ? 'Sûr ? Appuie encore' : `Sauter le tour de ${nomDe(g.actif)}`) : ''}
+    ${g.phase !== 'recap' ? bouton('terminer', sur === 'terminer' ? 'Sûr ? Appuie encore' : 'Terminer et voir le récap', 'rouge') : ''}
+    <div class="bas">${bouton('menu', 'Fermer', 'jaune')}</div></div></div>`
+}
+
+// Qui tient les commandes de ce joueur ? 'direct', 'secours' (l'hôte peut dépanner) ou rien.
+function commande(id, moi) {
+  const h = g.hote === moi.id
+  if (g.mode === 'un') return h ? 'direct' : ''
+  if (id === moi.id) return 'direct'
+  if (!h) return ''
+  return g.enLigne.includes(id) ? 'secours' : 'direct'
+}
+
+function ecranJeu(moi) {
+  const h = g.hote === moi.id
+  return page(
+    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
+    <div class="corps">${h ? '' : hotePerdu()}${PHASES[g.phase](moi, h)}</div>
+    <footer>${EMOJIS.map((e) => `<button data-a="emoji" data-v="${e}" aria-label="Réagir ${e}">${e}</button>`).join('')}</footer>`,
+    'jeu',
+  )
+}
+
+// Boutons d'un joueur, cachés derrière « jouer à sa place » si l'hôte dépanne.
+function pour(id, moi, html, sinon) {
+  const c = commande(id, moi)
+  if (c === 'direct') return html
+  if (c !== 'secours') return sinon
+  return `${sinon}<button class="lien" data-a="secours">${secours ? 'Laisser' : 'Jouer à la place de'} ${nomDe(id)}${secours ? ' jouer' : ''}</button>${secours ? html : ''}`
+}
+
+const regarde = (texte) => `<p class="info">${texte}</p>`
+const tonTour = (id, moi) => (id === moi.id ? 'À toi' : `À ${nomDe(id)}`)
+
+const PHASES = {
+  roue: (moi) => pour(g.lanceur, moi, `<button class="lanceur" data-a="lancer"><span>Lancer<br>la roue</span></button>`, regarde(`${nomDe(g.lanceur)} va lancer la roue.`)),
+  spin: () => regarde('Regarde la télé, ça tourne…'),
+  choix: (moi) =>
+    pour(
+      g.actif, moi,
+      `<h1>${tonTour(g.actif, moi)} de choisir</h1><div class="duel">${bouton('choisir', 'Action', 'action', 'action')}${bouton('choisir', 'Vérité', 'verite', 'verite')}</div>`,
+      regarde(`${nomDe(g.actif)} choisit entre action et vérité.`),
+    ),
+  carte(moi) {
+    const c = g.carte
+    const rappel = `<div class="rappel ${c.type}"><b>${c.type === 'action' ? 'Action' : 'Vérité'} pour ${nomDe(g.actif)}</b><p>${esc(c.texte)}</p></div>`
+    const fuite = c.sansSkip
+      ? `${bouton('gage', 'Prendre un gage', '', 'gage')}${g.alcool ? bouton('gage', `Boire ${g.niveau + 2} gorgées`, '', 'gorgees') : ''}`
+      : bouton('skip', 'Demander un skip')
+    const boutons = `${c.sec && !c.fin ? bouton('chrono', `Lancer le chrono (${c.sec} s)`, 'bleu') : ''}${bouton('fait', "C'est fait", 'jaune')}${fuite}`
+    // Le refus n'apparaît que chez la personne visée, ou chez l'hôte si elle n'a pas de téléphone.
+    const refus = c.cible && commande(c.cible, moi) === 'direct'
+      ? bouton('refuser', c.cible === moi.id && g.mode === 'tous' ? 'Je refuse, changez de défi' : `${nomDe(c.cible)} refuse, changer de défi`, 'refus')
+      : ''
+    return rappel + pour(g.actif, moi, boutons, c.cible === moi.id ? regarde('Ce défi te concerne.') : '') + refus
+  },
+  vote(moi, h) {
+    const { votants, ont, main } = g.vote
+    if (main)
+      return h
+        ? `<h1>${nomDe(g.actif)} veut passer</h1><p>Vote à main levée. Égalité : ça passe.</p>${bouton('clore', 'Skip accepté', 'vert', 'oui')}${bouton('clore', 'Skip refusé', 'rouge', 'non')}`
+        : regarde('Vote à main levée, regarde la télé.')
+    const clore = h ? `<button class="lien" data-a="clore">Clore le vote (${ont.length} sur ${votants.length})</button>` : ''
+    if (g.actif === moi.id) return regarde('Le groupe décide de ton sort…') + clore
+    if (ont.includes(moi.id)) return regarde('A voté ! On attend les autres.') + clore
+    if (!votants.includes(moi.id)) return regarde('Le vote est en cours.') + clore
+    return `<h1>${nomDe(g.actif)} veut passer. Tu acceptes ?</h1><div class="duel">${bouton('voter', 'Oui, ça passe', 'vert', 'oui')}${bouton('voter', 'Non, assume', 'rouge', 'non')}</div>${clore}`
+  },
+  verdict: () => regarde(g.verdict.ok ? 'Skip accepté.' : 'Skip refusé !'),
+  gage(moi) {
+    const t = g.gage.type === 'gage' ? esc(g.gage.texte) : `${g.gage.n} gorgées`
+    return `<div class="rappel gage"><b>Gage pour ${nomDe(g.actif)}</b><p>${t}</p></div>` + pour(g.actif, moi, bouton('fait', "C'est fait", 'jaune'), '')
+  },
+  recap(moi, h) {
+    const t = g.titres?.[moi.id]
+    return `<div class="moi">${avatar(moi.avatar)}</div>${t ? `<h1>${t.nom}</h1><p>${t.detail}</p>` : '<h1>Fin de la partie</h1>'}${h ? bouton('rejouer', 'Refaire une partie', 'jaune') : regarde(`${nomDe(g.hote)} peut relancer une partie.`)}`
+  },
+}
