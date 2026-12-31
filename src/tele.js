@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { ouvreTele, adresse } from './net/index.js'
-import { ames, applique, attendus, choisisseur, etatPublic, joueur, JEUX, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, TEMPS_VOTE, VERSION } from './engine.js'
+import { ames, applique, attendus, choisisseur, etatPublic, joueur, JEUX, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, TEMPS_VOTE, VERSION, votesSecrets } from './engine.js'
 import { NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { avatar, couleur, dessin } from './avatars.js'
 import { coupe, debloque, sonActif, sons } from './son.js'
@@ -177,7 +177,7 @@ function bandeau() {
   if (!['lobby', 'recap'].includes(g.phase)) {
     const reste = Math.ceil((g.duree * 60000 - (Date.now() - g.debut)) / 60000)
     h = `<span class="logo">TotalParty</span><span>${
-      tempsEcoule(g, Date.now()) ? (g.jeu === 'tp' ? 'Dernière question !' : 'Dernière manche !') : [g.jeu === 'av' && `Manche ${g.manche}`, g.duree && `encore ${reste} min`].filter(Boolean).join(', ').replace(/^e/, 'E') || 'Tu préfères'
+      tempsEcoule(g, Date.now()) ? (g.jeu === 'av' ? 'Dernière manche !' : 'Dernière question !') : [g.jeu === 'av' && `Manche ${g.manche}`, g.duree && `encore ${reste} min`].filter(Boolean).join(', ').replace(/^e/, 'E') || 'TotalParty'
     }</span>`
   }
   pose('#bandeau', h)
@@ -234,8 +234,9 @@ function bulle() {
 const ECRANS = {
   lobby() {
     const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
-    const tp = g.jeu === 'tp'
-    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', tp && g.minorite ? 'Gage pour la minorité' : '', !tp && g.surprises ? 'Surprises' : '', !tp && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && (!tp || g.minorite) ? 'Gorgées' : '']
+    const av = g.jeu === 'av'
+    const gage = { av: true, tp: g.minorite, qs: g.gageElu }[g.jeu]
+    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', !av && gage ? { tp: 'Gage pour la minorité', qs: 'Gage pour l’élu' }[g.jeu] : '', av && g.surprises ? 'Surprises' : '', av && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && gage ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',
@@ -353,6 +354,7 @@ const ECRANS = {
     }
   },
   question() {
+    if (g.jeu === 'qs') return ecranQui()
     const { a, b, votes } = g.pref
     const la = attendus(g, enLigne)
     return {
@@ -367,9 +369,10 @@ const ECRANS = {
     }
   },
   resultat() {
+    if (g.jeu === 'qs') return ecranElus()
     const { a, b, na, nb, votes, perdants } = g.pref
     const n = na + nb
-    const cache = g.anonyme && !g.minorite
+    const cache = votesSecrets(g)
     const pc = n ? Math.round((na / n) * 100) : 50
     const large = Math.min(72, Math.max(28, pc))
     const cote = (val, texte, nb, part) => {
@@ -398,9 +401,10 @@ const ECRANS = {
     const tot = (k) => g.joueurs.reduce((a, j) => a + j.stats[k], 0)
     const [a, v] = [tot('action'), tot('verite')]
     const duo = g.jeu === 'tp' && ames(g)
+    const star = g.jeu === 'qs' && [...g.joueurs].sort((x, y) => y.stats.elu - x.stats.elu)[0]
     const bilan = duo
       ? `Les plus d'accord : ${nomDe(duo.duo[0])} et ${nomDe(duo.duo[1])}, ${duo.oui} fois sur ${duo.n}.`
-      : g.jeu === 'tp' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
+      : star?.stats.elu ? `Le groupe a désigné ${esc(star.nom)} ${star.stats.elu} fois.` : g.jeu !== 'av' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
     return {
       cle: 'recap' + g.debut,
       classe: 'recap',
@@ -408,6 +412,45 @@ const ECRANS = {
         <div class="titres n${g.joueurs.length}">${g.joueurs.map((j, i) => `<div class="titre" style="animation-delay:${0.4 + i * 0.35}s">${avatar(j.avatar, j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'tremble' : 'danse', j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'pleure' : 'rire')}<b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`).join('')}</div>`,
     }
   },
+}
+
+/* ---------- Qui est le plus susceptible ---------- */
+
+function ecranQui() {
+  const { texte, votes, voix } = g.pref
+  const la = attendus(g, enLigne)
+  const un = g.mode === 'un'
+  return {
+    cle: 'qui' + g.tour,
+    classe: 'qui',
+    html: `<p class="annonce">Qui est le plus susceptible de…</p><div class="affiche"><h1 class="${texte.length > 45 ? 'long' : ''}">${esc(texte)}&nbsp;?</h1></div><div id="chrono"></div><div class="jury" id="jury"></div><p class="consigne">${un ? 'À trois, tout le monde pointe quelqu’un du doigt !' : 'Votez sur vos téléphones'}</p>`,
+    parts: {
+      '#jury': g.joueurs.map((j) => `<div class="${un ? (voix[j.id] ? 'pret' : '') : votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
+    },
+    apres: chronoVote,
+  }
+}
+
+const COURONNE = '<svg class="couronne" viewBox="0 0 60 40"><path d="M5 36L2 8l15 12L30 3l13 17L58 8l-3 28z" fill="#FFD23F" stroke="#2B1036" stroke-width="5" stroke-linejoin="round"/></svg>'
+
+function ecranElus() {
+  const { texte, votes, scores, elus, perdants } = g.pref
+  const max = Math.max(1, ...Object.values(scores))
+  const total = Object.values(scores).reduce((a, n) => a + n, 0)
+  const cache = g.mode === 'un' || votesSecrets(g)
+  const mot = !total ? 'Personne n’a voté !' : !elus.length ? 'Égalité générale, personne ne sort du lot !' : `${elus.length > 1 ? 'Ex æquo' : 'Sans surprise'} : ${liste(elus)}${perdants.length ? ', gage !' : ' !'}`
+  return {
+    cle: 'elus' + g.tour + g.joueurs.length,
+    classe: 'elus',
+    html: `<p class="rappel">Le plus susceptible ${/^[aeiouyéèê]/i.test(texte) ? 'd’' : 'de '}${esc(texte)}</p><div class="podium">${g.joueurs
+      .map((j) => {
+        const n = scores[j.id] ?? 0
+        const elu = elus.includes(j.id)
+        const de = cache ? [] : g.joueurs.filter((x) => votes[x.id] === j.id)
+        return `<div class="colonne ${elu ? 'elue' : ''}">${elu ? COURONNE : ''}${avatar(j.avatar, elu ? 'danse' : '', elu ? 'choc' : n ? '' : 'rire')}<div class="barre" style="height:${n ? 4.6 + (n / max) * 9.4 : 1.6}rem;background:${couleur(j.avatar)}">${n ? `<strong>${n}</strong>` : ''}</div><b>${esc(j.nom)}</b><div class="electeurs">${de.map((x) => avatar(x.avatar)).join('')}</div></div>`
+      })
+      .join('')}</div><div class="mot"><h1>${mot}</h1></div>`,
+  }
 }
 
 /* ---------- Roue ---------- */

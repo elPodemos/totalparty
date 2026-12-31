@@ -439,3 +439,63 @@ test('tu préfères : téléphone éteint non attendu, départs, affinités', ()
   p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[1].id })
   assert.equal(p.g.phase, 'recap')
 })
+
+/* ---------- Qui est le plus susceptible ---------- */
+import { SUSCEPTIBLES } from '../src/susceptible.js'
+const qs = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'qs', ...o.reglages } })
+const designe = (p, s) => [...s].forEach((c, i) => p.fais({ t: 'preferer', tel: 't' + i, id: p.g.joueurs[i].id, val: p.g.joueurs[+c]?.id }))
+
+test('susceptible : contenu complet', () => {
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(SUSCEPTIBLES[t.id][n].length, 18, t.id + n); return SUSCEPTIBLES[t.id][n] }))
+  assert.equal(new Set(tout).size, 378)
+  for (const x of tout) assert.ok(!/[|{]|\?$/.test(x) && x.length < 75, x)
+})
+
+test('susceptible : élu, ex æquo, égalité générale', () => {
+  const p = qs(4)
+  const id = (i) => p.g.joueurs[i].id
+  designe(p, '1112')
+  assert.equal(p.g.phase, 'resultat')
+  assert.deepEqual(p.g.pref.perdants, [id(1)])
+  p.fais({ t: 'suivante', tel: 't0' })
+  assert.equal(p.g.phase, 'sanction')
+  p.fais({ t: 'suivante', tel: 't0' })
+  designe(p, '1100')
+  assert.deepEqual(p.g.pref.perdants, [id(0), id(1)])
+  p.fais({ t: 'suivante', tel: 't0' }); p.fais({ t: 'suivante', tel: 't0' })
+  designe(p, '0123')
+  assert.deepEqual(p.g.pref.elus, [])
+  assert.equal(p.g.joueurs[0].stats.narcisse, 1)
+  p.fais({ t: 'suivante', tel: 't0' })
+  assert.equal(p.g.phase, 'question')
+})
+
+test('susceptible : réglages, votes secrets, départ d’un joueur désigné', () => {
+  let p = qs(3, { reglages: { autoVote: false, gageElu: false, anonyme: true } })
+  designe(p, '0')
+  assert.equal(Object.keys(p.g.pref.votes).length, 0, 'vote pour soi interdit')
+  designe(p, '100')
+  assert.equal(p.g.phase, 'resultat')
+  assert.equal(p.g.pref.perdants.length, 0)
+  assert.equal(etatPublic(p.g, p.ctx.enLigne).pref.votes, null)
+  p = qs(4)
+  designe(p, '32')
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[3].id })
+  assert.deepEqual(Object.keys(p.g.pref.votes), [p.g.joueurs[1].id], 'le premier doit revoter')
+  designe(p, '222')
+  assert.equal(p.g.phase, 'resultat')
+  p.fais({ t: 'suivante', tel: 't0' })
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[2].id })
+  assert.equal(p.g.phase, 'question', 'plus personne à punir : question suivante')
+})
+
+test('susceptible : un seul téléphone, voix comptées', () => {
+  const p = qs(3, { mode: 'un' })
+  const c = (i, val) => p.fais({ t: 'compter', tel: 't0', id: p.g.joueurs[i].id, val })
+  c(0, -1); c(1, 1); c(1, 1); c(2, 1); c(2, 1)
+  assert.deepEqual(Object.values(p.g.pref.voix), [2, 1], 'jamais plus de voix que de joueurs')
+  p.fais({ t: 'reveler', tel: 't0' })
+  assert.deepEqual(p.g.pref.elus, [p.g.joueurs[1].id])
+  p.fais({ t: 'terminer', tel: 't0' })
+  assert.equal(p.g.titres[p.g.joueurs[1].id].nom, 'Star de la soirée')
+})

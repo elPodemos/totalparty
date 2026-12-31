@@ -18,6 +18,7 @@ let edite = false
 let plus = false // réglages avancés ouverts
 const choisis = {} // mes réponses à « tu préfères » : elles ne reviennent pas de la télé
 let choisisTour = ''
+let votePour = '' // l'hôte vote aussi pour ceux qui n'ont pas de téléphone
 let vise = false // choix de la personne à qui renvoyer le défi
 let erreur = ''
 let dernierTour = ''
@@ -75,6 +76,7 @@ function vibre(avant) {
   if (choisisTour !== g.code + g.tour) {
     choisisTour = g.code + g.tour
     for (const k in choisis) delete choisis[k]
+    votePour = ''
   }
   const cle = g.tour + g.phase
   if (cle === dernierTour) return
@@ -167,9 +169,22 @@ function agit(a, v) {
     case 'preferer': {
       const [id, val] = v.split(':')
       choisis[id] = val
+      if (g.jeu === 'qs') {
+        // Au suivant parmi les joueurs sans téléphone qui n'ont pas encore voté.
+        const file = g.hote === joueurDuTel(g, tel)?.id ? g.joueurs.filter((j) => !j.tel && !choisis[j.id]) : []
+        if (file[0]) votePour = file[0].id
+      }
       enJeu({ t: 'preferer', id, val })
       break
     }
+    case 'compter': {
+      const [id, val] = v.split(':')
+      enJeu({ t: 'compter', id, val: +val })
+      return
+    }
+    case 'votePour':
+      votePour = v
+      break
     case 'plus':
       plus = !plus
       break
@@ -293,23 +308,26 @@ function listeJoueurs() {
 }
 
 function salonHote() {
+  const av = g.jeu === 'av'
   const tp = g.jeu === 'tp'
+  const qs = g.jeu === 'qs'
+  const gage = av || (tp ? g.minorite : g.gageElu)
   const manque = g.joueurs.length < MIN_JOUEURS ? 'Il faut au moins deux joueurs' : !g.themes.length ? 'Coche au moins un thème' : ''
   return page(`
     <h1>Prépare la partie</h1>
-    <h2>Jeu</h2><div class="rang deux">${JEUX.map((j) => choix('jeu', j.id, g.jeu === j.id, j.nom, j.desc)).join('')}</div>
+    <h2>Jeu</h2><div class="rang jeux">${JEUX.map((j) => choix('jeu', j.id, g.jeu === j.id, j.nom, j.desc)).join('')}</div>
     <h2>Joueurs</h2>${listeJoueurs()}
     <button class="lien" data-a="editer">Changer mon pseudo ou mon personnage</button>
-    <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', tp ? 'Votes secrets' : 'Votes et réactions')}</div>
-    <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, (tp && n.tp) || n.desc)).join('')}</div>
+    <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', !av ? 'Votes secrets' : 'Votes et réactions')}</div>
+    <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, (!av && n.tp) || n.desc)).join('')}</div>
     <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('themes', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
     <h2>Durée</h2><div class="rang trois">${DUREES.map((d) => choix('duree', d, g.duree === d, d ? d + ' min' : 'Sans fin')).join('')}</div>
-    ${tp ? '' : `<h2>Surprises</h2><div class="rang trois">${['Jamais', 'Parfois', 'Souvent'].map((n, i) => choix('surprises', i, g.surprises === i, n)).join('')}</div>
+    ${!av ? '' : `<h2>Surprises</h2><div class="rang trois">${['Jamais', 'Parfois', 'Souvent'].map((n, i) => choix('surprises', i, g.surprises === i, n)).join('')}</div>
     ${g.surprises ? `<p class="legende">Celles qui peuvent tomber sur la roue :</p><div class="themes">${SURPRISES.filter((x) => x.id !== 'cadeau' || (g.jokers && g.typesJoker.length)).map((x) => choix('typesSurprise', x.id, g.typesSurprise.includes(x.id), x.nom)).join('')}</div>` : ''}
     <h2>Jokers par joueur</h2><div class="rang quatre">${[0, 1, 2, 3].map((n) => choix('jokers', n, g.jokers === n, n || 'Aucun')).join('')}</div>
     ${g.jokers ? `<div class="rang deux plus">${JOKERS.map((x) => choix('typesJoker', x.id, g.typesJoker.includes(x.id), x.nom, x.desc)).join('')}</div>` : ''}`}
-    ${tp ? '<h2>Règles de Tu préfères</h2>' : '<h2>Règles d’Action ou vérité</h2>'}${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${tp && !g.minorite ? '' : bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
-    ${plus ? `${tp ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${tp && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', tp ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && (tp ? !g.minorite : g.skip) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
+    <h2>${{ av: 'Règles d’Action ou vérité', tp: 'Règles de Tu préfères', qs: 'Règles du vote' }[g.jeu]}</h2>${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${qs ? bascule('gageElu', g.gageElu, 'Gage pour l’élu', 'En cas d’ex æquo, tous les élus y passent') : ''}${qs && g.mode === 'tous' ? bascule('autoVote', g.autoVote, 'Voter pour soi', 'On a le droit de s’assumer') : ''}${!gage ? '' : bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
+    ${plus ? `${!av ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${!av && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', !av ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && (tp ? !g.minorite : qs || g.skip) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
     <button class="lien" data-a="plus">${plus ? 'Moins de réglages' : 'Plus de réglages'}</button>
     <div class="bas"><button class="btn jaune" data-a="demarrer" ${manque ? 'disabled' : ''}>${manque || 'Lancer la partie'}</button></div>`)
 }
@@ -371,8 +389,28 @@ const ligneVote = (j) =>
   `<div class="ligne">${avatar(j.avatar)}<span>${esc(j.nom)}</span>${['a', 'b'].map((x) => `<button class="btn ${x === 'a' ? 'rouge' : 'bleu'}" data-a="preferer" data-v="${j.id}:${x}" aria-pressed="${choisis[j.id] === x}">${x.toUpperCase()}</button>`).join('')}</div>`
 const aEtB = () => `<div class="aetb"><p><b>A</b> ${esc(g.pref.a)}</p><p><b>B</b> ${esc(g.pref.b)}</p></div>`
 
+function voteQui(moi, h) {
+  const { texte, voix } = g.pref
+  const rappel = `<div class="rappel"><b>Qui est le plus susceptible de…</b><p>${esc(texte)} ?</p></div>`
+  if (g.mode === 'un') {
+    if (!h) return rappel + regarde('À trois, pointe quelqu’un du doigt !')
+    const total = Object.values(voix).reduce((a, n) => a + n, 0)
+    const plein = total >= g.joueurs.length
+    const lignes = g.joueurs.map((j) => `<div class="ligne trois-col">${avatar(j.avatar)}<span>${esc(j.nom)}</span><button class="btn" data-a="compter" data-v="${j.id}:-1" aria-label="Moins une voix pour ${esc(j.nom)}" ${voix[j.id] ? '' : 'disabled'}>−</button><span class="compte">${voix[j.id] ?? 0}</span><button class="btn" data-a="compter" data-v="${j.id}:1" aria-label="Une voix pour ${esc(j.nom)}" ${plein ? 'disabled' : ''}>+</button></div>`)
+    return `${rappel}<p>Comptez jusqu’à trois, pointez, puis note les voix.</p><div class="lignes">${lignes.join('')}</div>${bouton('reveler', `Révéler (${total} voix sur ${g.joueurs.length})`, plein ? 'jaune' : '')}`
+  }
+  const votants = [moi, ...(h ? g.joueurs.filter((j) => !j.tel) : [])]
+  const qui = votants.find((j) => j.id === votePour) ?? moi
+  const onglets = votants.length > 1 ? `<div class="votants">${votants.map((j) => `<button class="btn mini ${j === qui ? 'joker' : ''}" data-a="votePour" data-v="${j.id}">${j === moi ? 'Mon vote' : `Vote ${esc(remplit('de {j}', j.nom))}`}${choisis[j.id] ? ' ✓' : ''}</button>`).join('')}</div>` : ''
+  const cases = g.joueurs
+    .filter((j) => g.autoVote || j.id !== qui.id)
+    .map((j) => `<button class="btn" data-a="preferer" data-v="${qui.id}:${j.id}" aria-pressed="${choisis[qui.id] === j.id}">${avatar(j.avatar)}${j.id === moi.id && qui === moi ? 'Moi !' : esc(j.nom)}</button>`)
+  return `${rappel}${onglets}<div class="cibles">${cases.join('')}</div>${h ? '<button class="lien" data-a="reveler">Révéler sans attendre</button>' : ''}`
+}
+
 const PHASES = {
   question(moi, h) {
+    if (g.jeu === 'qs') return voteQui(moi, h)
     const { a, b, ont } = g.pref
     if (g.mode === 'un') {
       if (!h) return regarde('Dis ton choix à voix haute, l’hôte le note.')
@@ -384,6 +422,12 @@ const PHASES = {
     return `<h1>Tu préfères…</h1><div class="pref">${b2('a', a, 'rouge')}${b2('b', b, 'bleu')}</div>${sans.length ? `<p class="legende">Sans téléphone (A en haut, B en bas) :</p><div class="lignes">${sans.map(ligneVote).join('')}</div>` : ''}${h ? '<button class="lien" data-a="reveler">Révéler sans attendre</button>' : ont.includes(moi.id) ? '<p>Tu peux encore changer d’avis.</p>' : ''}`
   },
   resultat(moi, h) {
+    if (g.jeu === 'qs') {
+      const { elus, perdants: p, scores } = g.pref
+      const n = scores[moi.id] ?? 0
+      const mot = elus.includes(moi.id) ? (p.length ? 'C’est toi ! Gage !' : 'C’est toi !') : n ? `${n} voix pour toi, ça passe.` : 'Aucune voix pour toi.'
+      return `<h1>${mot}</h1>${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Question suivante', 'jaune') : ''}`
+    }
     const { perdants, votes, na, nb } = g.pref
     const mien = votes?.[moi.id]
     const mot = perdants.includes(moi.id) ? 'Tu es dans la minorité : gage !' : !mien ? 'Regarde la télé.' : na === nb ? 'Égalité, personne ne prend.' : !na || !nb ? 'Tout le monde est d’accord !' : (mien === 'a') === na > nb ? 'Tu es avec la majorité.' : 'Tu es à contre-courant.'

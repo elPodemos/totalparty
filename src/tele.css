@@ -190,3 +190,28 @@
 .tele .mot h1 { font-size: 3.2rem; }
 .tele .bulle .ou-boire { margin-top: 1.4rem; color: #7a35c9; }
 .tele .gage .bulle h2 { padding-right: 0; }
+
+/* Qui est le plus susceptible */
+.tele .qui, .tele .elus { text-align: center; }
+.tele .qui .annonce { margin-top: 7rem; font-size: 3.4rem; }
+.tele .affiche { display: flex; align-items: center; justify-content: center; width: 84rem; min-height: 19rem; margin: 1.4rem auto 0; padding: 2rem 4rem; background: #fff; border: 0.7rem solid var(--encre); border-radius: 3rem; box-shadow: 0 1rem 0 var(--encre); transform: rotate(-1.2deg); animation: bulle 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); transform-origin: 50% 50%; }
+.tele .affiche h1 { font-size: 5.6rem; color: #7a35c9; }
+.tele .affiche h1.long { font-size: 4.5rem; }
+.tele .qui #chrono { position: absolute; left: 3rem; bottom: 2.5rem; }
+.tele .qui .jury { bottom: 7.4rem; }
+.tele .qui .consigne { position: absolute; bottom: 3rem; width: 100%; font-size: 2.2rem; font-weight: 800; }
+.tele .elus .rappel { position: absolute; top: 6.6rem; left: 10rem; width: 80rem; font-size: 2.5rem; font-weight: 800; }
+.tele .podium { position: absolute; top: 11rem; left: 5rem; width: 82rem; height: 36rem; display: flex; justify-content: center; align-items: flex-end; }
+.tele .colonne { flex: 0 1 11rem; min-width: 0; margin: 0 0.5rem; }
+.tele .colonne .avatar { width: 7rem; margin: 0 auto; }
+.tele .elue > .avatar { width: 8.6rem; }
+.tele .couronne { display: block; width: 5rem; margin: 0 auto 0.2rem; animation: saute 0.6s 1s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+.tele .barre { border: 0.45rem solid var(--encre); border-radius: 1.2rem 1.2rem 0 0; transform-origin: 50% 100%; animation: pousse 1s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; overflow: hidden; }
+@keyframes pousse { 0% { height: 1.6rem; } }
+.tele .barre strong { display: block; padding-top: 0.6rem; font: 400 3.4rem/1 'Titan One'; }
+.tele .colonne b { display: block; margin-top: 0.4rem; font-size: 1.7rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tele .electeurs { display: flex; flex-wrap: wrap; justify-content: center; height: 5.6rem; align-content: flex-start; }
+.tele .electeurs .avatar { width: 2.6rem; margin: 0.1rem; }
+.tele .elus .mot { left: 5%; width: 82%; bottom: 2.4rem; }
+[data-niveau='2'].tele .qui, [data-niveau='2'].tele .elus > .rappel, [data-niveau='2'].tele .colonne b { color: #fff; }
+[data-niveau='2'].tele .elus .mot { color: var(--encre); }

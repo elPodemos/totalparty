@@ -1,6 +1,6 @@
 # TotalParty
 
-Jeux de soirée sur la télé (Action ou vérité, Tu préfères), avec le téléphone comme télécommande. De 2 à 8 joueurs.
+Jeux de soirée sur la télé (Action ou vérité, Tu préfères, Qui est le plus susceptible), avec le téléphone comme télécommande. De 2 à 8 joueurs.
 
 ## Essayer chez soi
 
@@ -25,6 +25,7 @@ Ouvre l'adresse `http://localhost:5173` sur le PC : c'est l'écran de la télé.
 
 - Questions, actions et gages : `src/contenu.js`, suite et duels : `src/contenu-suite.js`
 - « Tu préfères » : `src/preferes.js` et `src/preferes-suite.js`
+- « Qui est le plus susceptible » : `src/susceptible.js`
 - Réglages de l'hôte et valeurs de départ : `REGLAGES` dans `src/engine.js`
 - Règles : `src/engine.js` (tests : `npm test`)
 - Personnages : `src/avatars.js`
