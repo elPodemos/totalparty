@@ -7,7 +7,7 @@ export { DUELS } from './contenu-suite.js'
 export const NIVEAUX = [
   { nom: 'Soft', desc: 'Drôle et sans danger' },
   { nom: 'Modéré', desc: 'Ça commence à gratter' },
-  { nom: 'Hot', desc: 'Osé, avec du contact' },
+  { nom: 'Hot', desc: 'Osé, avec du contact', tp: 'Osé et coquin' },
 ]
 
 export const THEMES = [

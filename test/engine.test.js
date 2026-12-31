@@ -370,8 +370,8 @@ import { PREFERES } from '../src/preferes.js'
 import { ames } from '../src/engine.js'
 
 test('tu préfères : contenu complet', () => {
-  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(PREFERES[t.id][n].length, 6); return PREFERES[t.id][n] }))
-  assert.equal(new Set(tout).size, 126)
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(PREFERES[t.id][n].length, 18); return PREFERES[t.id][n] }))
+  assert.equal(new Set(tout).size, 378)
   for (const q of tout) assert.equal(q.split(' | ').length, 2, q)
   for (const x of GAGES_TP) assert.ok(!/\btours?\b(?! de la pièce)|roue|ce défi/.test(x), x)
 })

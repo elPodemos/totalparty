@@ -1,5 +1,7 @@
+import { PREFERES_SUITE } from './preferes-suite.js'
+
 // « Tu préfères » : thème > niveau (soft, modéré, hot) > liste de "choix A | choix B".
-export const PREFERES = {
+const PREMIER = {
   amour: [
     ["Un premier rendez-vous au karaoké | Un premier rendez-vous à la laverie", "Un poème d'amour en public | Une chanson d'amour ratée en public", "Être avec quelqu'un qui ronfle | Être avec quelqu'un qui parle en dormant", "Ne plus jamais dire « je t'aime » | Le dire à la fin de chaque phrase", "Rencontrer l'amour au rayon surgelés | Rencontrer l'amour chez le dentiste", "Un mariage déguisé | Un mariage en pyjama"],
     ["Sortir avec ton premier ex | Sortir avec ton dernier ex", "Savoir tout ce que pense ton partenaire | Qu'il sache tout ce que tu penses", "Un couple sans disputes et ennuyeux | Un couple explosif et passionné", "Que tes parents choisissent ton partenaire | Que tes potes le choisissent", "Te faire larguer par message | Te faire larguer devant tout le monde", "Embrasser quelqu'un qui sent l'ail | Embrasser quelqu'un qui sent le tabac froid"],
@@ -36,3 +38,7 @@ export const PREFERES = {
     ["Avouer ton nombre de conquêtes | Avouer ta dernière fois", "Révéler ton fantasme au groupe | Deviner celui de tout le monde", "Une aventure secrète d'un an | Une relation officielle sans passion", "Raconter ta pire nuit | Raconter ta meilleure", "Que ton ex raconte tout | Que ton ex invente tout", "Être surpris avec la mauvaise personne | Surprendre ton crush avec quelqu'un d'autre"],
   ],
 }
+
+export const PREFERES = Object.fromEntries(
+  Object.entries(PREMIER).map(([t, niveaux]) => [t, niveaux.map((l, i) => [...l, ...PREFERES_SUITE[t][i]])]),
+)

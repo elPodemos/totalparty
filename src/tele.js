@@ -235,7 +235,7 @@ const ECRANS = {
   lobby() {
     const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
     const tp = g.jeu === 'tp'
-    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', tp && g.minorite ? 'Gage pour la minorité' : '', !tp && g.surprises ? 'Surprises' : '', !tp && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool ? 'Gorgées' : '']
+    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', tp && g.minorite ? 'Gage pour la minorité' : '', !tp && g.surprises ? 'Surprises' : '', !tp && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && (!tp || g.minorite) ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',

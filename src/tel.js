@@ -300,16 +300,16 @@ function salonHote() {
     <h2>Jeu</h2><div class="rang deux">${JEUX.map((j) => choix('jeu', j.id, g.jeu === j.id, j.nom, j.desc)).join('')}</div>
     <h2>Joueurs</h2>${listeJoueurs()}
     <button class="lien" data-a="editer">Changer mon pseudo ou mon personnage</button>
-    <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', 'Votes et réactions')}</div>
-    <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, n.desc)).join('')}</div>
+    <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', tp ? 'Votes secrets' : 'Votes et réactions')}</div>
+    <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, (tp && n.tp) || n.desc)).join('')}</div>
     <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('themes', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
     <h2>Durée</h2><div class="rang trois">${DUREES.map((d) => choix('duree', d, g.duree === d, d ? d + ' min' : 'Sans fin')).join('')}</div>
     ${tp ? '' : `<h2>Surprises</h2><div class="rang trois">${['Jamais', 'Parfois', 'Souvent'].map((n, i) => choix('surprises', i, g.surprises === i, n)).join('')}</div>
-    ${g.surprises ? `<p class="legende">Celles qui peuvent tomber sur la roue :</p><div class="themes">${SURPRISES.map((x) => choix('typesSurprise', x.id, g.typesSurprise.includes(x.id), x.nom)).join('')}</div>` : ''}
+    ${g.surprises ? `<p class="legende">Celles qui peuvent tomber sur la roue :</p><div class="themes">${SURPRISES.filter((x) => x.id !== 'cadeau' || (g.jokers && g.typesJoker.length)).map((x) => choix('typesSurprise', x.id, g.typesSurprise.includes(x.id), x.nom)).join('')}</div>` : ''}
     <h2>Jokers par joueur</h2><div class="rang quatre">${[0, 1, 2, 3].map((n) => choix('jokers', n, g.jokers === n, n || 'Aucun')).join('')}</div>
     ${g.jokers ? `<div class="rang deux plus">${JOKERS.map((x) => choix('typesJoker', x.id, g.typesJoker.includes(x.id), x.nom, x.desc)).join('')}</div>` : ''}`}
-    <h2>Règles</h2>${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
-    ${plus ? `${tp ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${tp && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', tp ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && !(tp && g.minorite) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
+    ${tp ? '<h2>Règles de Tu préfères</h2>' : '<h2>Règles d’Action ou vérité</h2>'}${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${tp && !g.minorite ? '' : bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
+    ${plus ? `${tp ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${tp && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', tp ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && (tp ? !g.minorite : g.skip) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
     <button class="lien" data-a="plus">${plus ? 'Moins de réglages' : 'Plus de réglages'}</button>
     <div class="bas"><button class="btn jaune" data-a="demarrer" ${manque ? 'disabled' : ''}>${manque || 'Lancer la partie'}</button></div>`)
 }
