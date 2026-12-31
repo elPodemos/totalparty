@@ -215,3 +215,20 @@
 .tele .elus .mot { left: 5%; width: 82%; bottom: 2.4rem; }
 [data-niveau='2'].tele .qui, [data-niveau='2'].tele .elus > .rappel, [data-niveau='2'].tele .colonne b { color: #fff; }
 [data-niveau='2'].tele .elus .mot { color: var(--encre); }
+
+/* Je n'ai jamais */
+.tele .aveux .camp { padding-top: 16rem; }
+.tele .camp.coupables { background: #7a35c9; border-right: 0.6rem solid var(--encre); }
+.tele .camp.innocents { background: #15995c; }
+.tele .aveux .camp strong { font-size: 6rem; }
+.tele .aveux .camp p { margin-top: 0.4rem; }
+.tele .aveux .supporters { margin-top: 0.8rem; }
+.tele .phrase { position: absolute; top: 6.2rem; left: 3%; width: 94%; text-align: center; }
+.tele .phrase p { display: inline-block; padding: 1rem 2.4rem 0.8rem; font-size: 2.7rem; font-weight: 800; line-height: 1.15; color: var(--encre); background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+.tele .aveu { width: 8.2rem; margin: 0.1rem; font-size: 1.4rem; }
+.tele .aveu .avatar { width: 6.4rem; margin: 0 auto; }
+.tele .aveu b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.tele .vies { display: flex; justify-content: center; align-items: center; font: 400 1.7rem/1 'Titan One'; }
+.tele .vies svg { width: 1.9rem; margin-right: 0.4rem; }
+.tele .mot small { display: block; margin-top: 0.3rem; font: 700 2rem/1.2 'Grandstander Variable', sans-serif; }
+.tele .aveux .mot { bottom: 2.4rem; }

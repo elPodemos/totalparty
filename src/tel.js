@@ -139,7 +139,7 @@ function agit(a, v) {
       break
     case 'regler': {
       const [cle, val] = v.split(':')
-      envoie({ t: 'regler', cle, val: ['niveau', 'duree', 'surprises', 'jokers'].includes(cle) ? +val : typeof g[cle] === 'boolean' ? val === '1' : val })
+      envoie({ t: 'regler', cle, val: ['niveau', 'duree', 'surprises', 'jokers', 'vies'].includes(cle) ? +val : typeof g[cle] === 'boolean' ? val === '1' : val })
       return
     }
     case 'ouvreAjout':
@@ -311,7 +311,9 @@ function salonHote() {
   const av = g.jeu === 'av'
   const tp = g.jeu === 'tp'
   const qs = g.jeu === 'qs'
-  const gage = av || (tp ? g.minorite : g.gageElu)
+  const jj = g.jeu === 'jj'
+  const cache = g.anonyme && g.mode === 'tous' && !g.vies
+  const gage = av || { tp: g.minorite, qs: g.gageElu, jj: g.vies }[g.jeu]
   const manque = g.joueurs.length < MIN_JOUEURS ? 'Il faut au moins deux joueurs' : !g.themes.length ? 'Coche au moins un thème' : ''
   return page(`
     <h1>Prépare la partie</h1>
@@ -326,8 +328,8 @@ function salonHote() {
     ${g.surprises ? `<p class="legende">Celles qui peuvent tomber sur la roue :</p><div class="themes">${SURPRISES.filter((x) => x.id !== 'cadeau' || (g.jokers && g.typesJoker.length)).map((x) => choix('typesSurprise', x.id, g.typesSurprise.includes(x.id), x.nom)).join('')}</div>` : ''}
     <h2>Jokers par joueur</h2><div class="rang quatre">${[0, 1, 2, 3].map((n) => choix('jokers', n, g.jokers === n, n || 'Aucun')).join('')}</div>
     ${g.jokers ? `<div class="rang deux plus">${JOKERS.map((x) => choix('typesJoker', x.id, g.typesJoker.includes(x.id), x.nom, x.desc)).join('')}</div>` : ''}`}
-    <h2>${{ av: 'Règles d’Action ou vérité', tp: 'Règles de Tu préfères', qs: 'Règles du vote' }[g.jeu]}</h2>${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${qs ? bascule('gageElu', g.gageElu, 'Gage pour l’élu', 'En cas d’ex æquo, tous les élus y passent') : ''}${qs && g.mode === 'tous' ? bascule('autoVote', g.autoVote, 'Voter pour soi', 'On a le droit de s’assumer') : ''}${!gage ? '' : bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
-    ${plus ? `${!av ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${!av && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', !av ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && (tp ? !g.minorite : qs || g.skip) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
+    <h2>${{ av: 'Règles d’Action ou vérité', tp: 'Règles de Tu préfères', qs: 'Règles du vote', jj: 'Règles de Je n’ai jamais' }[g.jeu]}</h2>${jj ? `<p class="legende">Vies : un aveu en coûte une, à zéro c’est un gage.</p><div class="rang quatre">${[0, 3, 5, 10].map((n) => choix('vies', n, g.vies === n, n || 'Sans')).join('')}</div>${cache ? '' : bascule('anecdote', g.anecdote, 'Raconte !', 'Un coupable au hasard raconte son histoire')}` : ''}${tp ? bascule('minorite', g.minorite, 'Gage pour la minorité', 'À partir de 3 joueurs. Égalité : personne') : ''}${qs ? bascule('gageElu', g.gageElu, 'Gage pour l’élu', 'En cas d’ex æquo, tous les élus y passent') : ''}${qs && g.mode === 'tous' ? bascule('autoVote', g.autoVote, 'Voter pour soi', 'On a le droit de s’assumer') : ''}${!gage && !jj ? '' : bascule('alcool', g.alcool, 'Gorgées', jj ? 'Une gorgée à chaque aveu' : 'On peut boire à la place du gage')}
+    ${plus ? `${!av ? '' : bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${!av && g.mode === 'un' ? '' : bascule('chronos', g.chronos, 'Chronos', !av ? '30 secondes pour répondre' : 'Certains défis sont minutés')}${g.mode === 'tous' && (tp ? !g.minorite : jj ? !g.vies : qs || g.skip) ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
     <button class="lien" data-a="plus">${plus ? 'Moins de réglages' : 'Plus de réglages'}</button>
     <div class="bas"><button class="btn jaune" data-a="demarrer" ${manque ? 'disabled' : ''}>${manque || 'Lancer la partie'}</button></div>`)
 }
@@ -364,7 +366,7 @@ function commande(id, moi) {
 function ecranJeu(moi) {
   const h = g.hote === moi.id
   return page(
-    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${moi.jokers && g.jeu === 'av' && g.phase !== 'recap' ? `<span class="sac">${moi.jokers} joker${moi.jokers > 1 ? 's' : ''}</span>` : ''}${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
+    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${moi.jokers && g.jeu === 'av' && g.phase !== 'recap' ? `<span class="sac">${moi.jokers} joker${moi.jokers > 1 ? 's' : ''}</span>` : ''}${g.jeu === 'jj' && g.vies && g.phase !== 'recap' ? `<span class="sac">${moi.vies} vie${moi.vies > 1 ? 's' : ''}</span>` : ''}${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
     <div class="corps">${h ? '' : hotePerdu()}${PHASES[g.phase](moi, h)}</div>
     ${!g.reactions ? '' : `<footer>${EMOJIS.map((e) => `<button data-a="emoji" data-v="${e}" aria-label="Réagir ${e}">${e}</button>`).join('')}</footer>`}`,
     'jeu',
@@ -389,6 +391,24 @@ const ligneVote = (j) =>
   `<div class="ligne">${avatar(j.avatar)}<span>${esc(j.nom)}</span>${['a', 'b'].map((x) => `<button class="btn ${x === 'a' ? 'rouge' : 'bleu'}" data-a="preferer" data-v="${j.id}:${x}" aria-pressed="${choisis[j.id] === x}">${x.toUpperCase()}</button>`).join('')}</div>`
 const aEtB = () => `<div class="aetb"><p><b>A</b> ${esc(g.pref.a)}</p><p><b>B</b> ${esc(g.pref.b)}</p></div>`
 
+function avoue(moi, h) {
+  const rappel = `<div class="rappel gage"><b>Je n’ai jamais…</b><p>${esc(g.pref.texte)}</p></div>`
+  const b2 = (j, val, texte, c) => `<button class="btn ${c}" data-a="preferer" data-v="${j.id}:${val}" aria-pressed="${choisis[j.id] === val}">${texte}</button>`
+  if (g.mode === 'un') {
+    if (!h) return rappel + regarde('Lève la main si tu l’as déjà fait !')
+    // Un seul bouton par joueur : on touche ceux qui lèvent la main.
+    const lignes = g.joueurs.map((j) => {
+      const oui = choisis[j.id] === 'oui'
+      return `<div class="ligne aveu-tel seul">${avatar(j.avatar)}<span>${esc(j.nom)}</span><button class="btn violet" data-a="preferer" data-v="${j.id}:${oui ? 'non' : 'oui'}" aria-pressed="${oui}">Déjà fait</button></div>`
+    })
+    return `${rappel}<p>Touche ceux qui lèvent la main.</p><div class="lignes">${lignes.join('')}</div>${bouton('reveler', 'Révéler', 'jaune')}`
+  }
+  const sans = h ? g.joueurs.filter((j) => !j.tel) : []
+  return `${rappel}<div class="pref">${b2(moi, 'oui', 'Je l’ai déjà fait', 'violet')}${b2(moi, 'non', 'Jamais !', 'vert')}</div>${
+    sans.length ? `<p class="legende">Sans téléphone :</p><div class="lignes">${sans.map((j) => `<div class="ligne aveu-tel">${avatar(j.avatar)}<span>${esc(j.nom)}</span>${b2(j, 'oui', 'Déjà', 'violet')}${b2(j, 'non', 'Jamais', 'vert')}</div>`).join('')}</div>` : ''
+  }${h ? '<button class="lien" data-a="reveler">Révéler sans attendre</button>' : ''}`
+}
+
 function voteQui(moi, h) {
   const { texte, voix } = g.pref
   const rappel = `<div class="rappel"><b>Qui est le plus susceptible de…</b><p>${esc(texte)} ?</p></div>`
@@ -411,6 +431,7 @@ function voteQui(moi, h) {
 const PHASES = {
   question(moi, h) {
     if (g.jeu === 'qs') return voteQui(moi, h)
+    if (g.jeu === 'jj') return avoue(moi, h)
     const { a, b, ont } = g.pref
     if (g.mode === 'un') {
       if (!h) return regarde('Dis ton choix à voix haute, l’hôte le note.')
@@ -422,6 +443,12 @@ const PHASES = {
     return `<h1>Tu préfères…</h1><div class="pref">${b2('a', a, 'rouge')}${b2('b', b, 'bleu')}</div>${sans.length ? `<p class="legende">Sans téléphone (A en haut, B en bas) :</p><div class="lignes">${sans.map(ligneVote).join('')}</div>` : ''}${h ? '<button class="lien" data-a="reveler">Révéler sans attendre</button>' : ont.includes(moi.id) ? '<p>Tu peux encore changer d’avis.</p>' : ''}`
   },
   resultat(moi, h) {
+    if (g.jeu === 'jj') {
+      const { perdants: p, conteur } = g.pref
+      const oui = g.mode === 'un' ? g.pref.votes?.[moi.id] === 'oui' : choisis[moi.id] === 'oui'
+      const mot = p.includes(moi.id) ? 'Plus de vies : gage !' : conteur === moi.id ? 'À toi de raconter !' : oui ? 'Coupable !' : 'Innocent, paraît-il.'
+      return `<h1>${mot}</h1>${g.vies && !p.includes(moi.id) ? `<p>Il te reste ${moi.vies} vie${moi.vies > 1 ? 's' : ''}.</p>` : ''}${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Phrase suivante', 'jaune') : ''}`
+    }
     if (g.jeu === 'qs') {
       const { elus, perdants: p, scores } = g.pref
       const n = scores[moi.id] ?? 0
@@ -435,7 +462,7 @@ const PHASES = {
   },
   sanction(moi, h) {
     const p = g.pref.perdants
-    return `<div class="rappel gage"><b>Gage pour ${p.map(nomDe).join(', ')}</b><p>${esc(g.pref.gage)}</p>${g.alcool ? `<p>Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>${h ? bouton('suivante', "C'est fait, question suivante", 'jaune') : p.includes(moi.id) ? regarde('À toi de jouer !') : ''}`
+    return `<div class="rappel gage"><b>Gage pour ${p.map(nomDe).join(', ')}</b><p>${esc(g.pref.gage)}</p>${g.alcool ? `<p>Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>${h ? bouton('suivante', "C'est fait, on continue", 'jaune') : p.includes(moi.id) ? regarde('À toi de jouer !') : ''}`
   },
   roue: (moi) => pour(g.lanceur, moi, `<button class="lanceur" data-a="lancer"><span>Lancer<br>la roue</span></button>`, regarde(`${nomDe(g.lanceur)} va lancer la roue.`)),
   surprise: () => regarde('Surprise ! Regarde la télé.'),

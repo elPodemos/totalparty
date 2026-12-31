@@ -2,16 +2,18 @@
 import { CONTENU, DUELS, GAGES, GAGES_TP, JOKERS, SURPRISES, THEMES } from './contenu.js'
 import { PREFERES } from './preferes.js'
 import { SUSCEPTIBLES } from './susceptible.js'
+import { JAMAIS } from './jamais.js'
 import { AVATARS } from './avatars.js'
 
 export const MAX_JOUEURS = 8
 export const MIN_JOUEURS = 2
 export const DUREES = [10, 20, 0]
-export const VERSION = 4
+export const VERSION = 5
 export const JEUX = [
   { id: 'av', nom: 'Action ou vérité', desc: 'La roue désigne, tu assumes' },
   { id: 'tp', nom: 'Tu préfères', desc: 'Deux choix, chacun son camp' },
   { id: 'qs', nom: 'Qui est le plus susceptible', desc: 'Votez pour quelqu’un' },
+  { id: 'jj', nom: 'Je n’ai jamais', desc: 'Avoue en secret' },
 ]
 export const TEMPS_VOTE = 30 // secondes
 
@@ -28,6 +30,8 @@ export const REGLAGES = {
   typesJoker: JOKERS.map((j) => j.id),
   minorite: true, // tu préfères : la minorité prend un gage
   gageElu: true, // plus susceptible : l'élu prend un gage
+  vies: 5, // je n'ai jamais : à zéro vie, un gage (0 = sans vies)
+  anecdote: true, // je n'ai jamais : un coupable au hasard raconte
   autoVote: true, // plus susceptible : on peut voter pour soi
   alcool: false,
   skip: true, // sinon on fait le défi ou on prend un gage
@@ -37,7 +41,7 @@ export const REGLAGES = {
   sons: true,
   animations: true,
 }
-const VALEURS = { jeu: JEUX.map((j) => j.id), mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3] }
+const VALEURS = { jeu: JEUX.map((j) => j.id), mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3], vies: [0, 3, 5, 10] }
 const LISTES = { themes: THEMES, typesSurprise: SURPRISES, typesJoker: JOKERS }
 export const reglagesDe = (g) => Object.fromEntries(Object.keys(REGLAGES).map((k) => [k, g[k]]))
 const CHANCE = [0, 0.2, 0.45]
@@ -86,7 +90,7 @@ const memeNom = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr'
 export const peutAgir = (g, tel, id) =>
   estHote(g, tel) || (g.mode === 'tous' && !!id && joueurDuTel(g, tel)?.id === id)
 
-const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0, duel: 0, rebelle: 0, mouton: 0, elu: 0, narcisse: 0 })
+const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0, duel: 0, rebelle: 0, mouton: 0, elu: 0, narcisse: 0, coupable: 0, sage: 0 })
 const jokersDepart = (g) => (g.typesJoker.length ? g.jokers : 0)
 
 function avatarLibre(g, voulu, sauf) {
@@ -108,6 +112,7 @@ function ajoute(g, nom, avatar, tel, ctx) {
     tel: tel || null,
     stats: stats0(),
     jokers: jokersDepart(g),
+    vies: g.vies,
   }
   g.joueurs.push(j)
   return j
@@ -210,8 +215,11 @@ export const questions = (niveau, themes) =>
 export const suppositions = (niveau, themes) =>
   themes.flatMap((t) => SUSCEPTIBLES[t][niveau].map((texte, i) => ({ id: `qs-${t}-${niveau}-${i}`, texte })))
 
+export const aveux = (niveau, themes) =>
+  themes.flatMap((t) => JAMAIS[t][niveau].map((texte, i) => ({ id: `jj-${t}-${niveau}-${i}`, texte })))
+
 // Votes que la télé et les téléphones ne doivent pas détailler. Dans « tu préfères », le gage trahit le camp.
-export const votesSecrets = (g) => g.anonyme && (g.jeu !== 'tp' || !g.minorite)
+export const votesSecrets = (g) => g.anonyme && !(g.jeu === 'tp' && g.minorite) && !(g.jeu === 'jj' && g.vies)
 
 // Ceux dont on attend la réponse : pas les téléphones déconnectés.
 export const attendus = (g, enLigne) => g.joueurs.filter((j) => g.mode === 'un' || !j.tel || enLigne.has(j.tel)).map((j) => j.id)
@@ -221,7 +229,7 @@ function versQuestion(g, ctx) {
   g.tour++
   g.phase = 'question'
   g.pref = {
-    ...tire(g.jeu === 'qs' ? suppositions(g.niveau, g.themes) : questions(g.niveau, g.themes), ctx),
+    ...tire({ tp: questions, qs: suppositions, jj: aveux }[g.jeu](g.niveau, g.themes), ctx),
     votes: {}, // tp : joueur > 'a' ou 'b'. qs : joueur > joueur
     voix: {}, // qs avec un seul téléphone : nombre de voix notées par l'hôte
     fin: g.chronos && g.mode === 'tous' ? ctx.now + TEMPS_VOTE * 1000 : 0,
@@ -248,7 +256,23 @@ function reveleElus(g, ev) {
   ev.push({ t: 'resultat' })
 }
 
+function reveleAveux(g, ctx, ev) {
+  // Sans réponse (ou main baissée) : innocent.
+  const coupables = g.joueurs.filter((j) => g.pref.votes[j.id] === 'oui')
+  g.joueurs.forEach((j) => j.stats[coupables.includes(j) ? 'coupable' : 'sage']++)
+  if (g.vies) coupables.forEach((j) => (j.vies = Math.max(0, j.vies - 1)))
+  g.phase = 'resultat'
+  Object.assign(g.pref, {
+    fin: 0,
+    nb: coupables.length,
+    perdants: g.vies ? coupables.filter((j) => !j.vies).map((j) => j.id) : [],
+    conteur: g.anecdote && !votesSecrets(g) && coupables.length ? parmi(coupables, ctx.rand).id : null,
+  })
+  ev.push({ t: 'resultat' })
+}
+
 function revele(g, ctx, ev) {
+  if (g.jeu === 'jj') return reveleAveux(g, ctx, ev)
   if (g.jeu === 'qs') return reveleElus(g, ev)
   const [a, b] = [camp(g, 'a'), camp(g, 'b')]
   const petit = a.length < b.length ? a : b
@@ -371,6 +395,7 @@ function retire(g, id, ctx, ev) {
       for (const k in g.pref.votes) if (g.pref.votes[k] === id) delete g.pref.votes[k]
       if (g.pref.elus) g.pref.elus = g.pref.elus.filter((p) => p !== id)
     }
+    if (g.pref.conteur === id) g.pref.conteur = null
     if (g.phase === 'question') {
       if (g.mode === 'tous' && toutVote(g, ctx)) revele(g, ctx, ev)
     } else {
@@ -484,7 +509,7 @@ export function applique(g, m, ctx) {
     }
     case 'demarrer':
       if (!hote || g.phase !== 'lobby' || g.joueurs.length < MIN_JOUEURS || !g.themes.length) break
-      g.joueurs.forEach((j) => Object.assign(j, { stats: stats0(), jokers: jokersDepart(g) }))
+      g.joueurs.forEach((j) => Object.assign(j, { stats: stats0(), jokers: jokersDepart(g), vies: g.vies }))
       Object.assign(g, { manche: 1, passes: [], dernier: null, lanceur: g.hote, debut: ctx.now, titres: null, accords: {}, surpriseAvant: false })
       if (g.jeu !== 'av') versQuestion(g, ctx)
       else {
@@ -495,7 +520,7 @@ export function applique(g, m, ctx) {
       break
     case 'preferer':
       if (g.phase !== 'question' || !joueur(g, m.id) || !peutAgir(g, m.tel, m.id)) break
-      if (g.jeu === 'tp' ? !['a', 'b'].includes(m.val) : g.mode === 'un' || !joueur(g, m.val) || (!g.autoVote && m.val === m.id)) break
+      if (g.jeu === 'jj' ? !['oui', 'non'].includes(m.val) : g.jeu === 'tp' ? !['a', 'b'].includes(m.val) : g.mode === 'un' || !joueur(g, m.val) || (!g.autoVote && m.val === m.id)) break
       g.pref.votes[m.id] = m.val
       ev.push({ t: 'bulletin' })
       // Avec un seul téléphone, l'hôte peut corriger avant de révéler.
@@ -521,7 +546,10 @@ export function applique(g, m, ctx) {
       if (!hote || !['resultat', 'sanction'].includes(g.phase)) break
       if (g.phase === 'resultat' && g.pref.perdants.length) {
         g.pref.gage = tire(GAGES_TP.map((texte, i) => ({ id: 'g' + i, texte })), ctx).texte
-        g.pref.perdants.forEach((id) => joueur(g, id).stats.gage++)
+        g.pref.perdants.forEach((id) => {
+          joueur(g, id).stats.gage++
+          joueur(g, id).vies = g.vies // on repart avec toutes ses vies
+        })
         g.phase = 'sanction'
         ev.push({ t: 'gage' })
       } else suitePref(g, ctx, ev)
@@ -711,12 +739,21 @@ const TITRES_QS = [
   { cle: 'mouton', nom: 'Fin limier', d: (n) => `${n} fois du même avis que le groupe` },
   { cle: 'gage', nom: 'Aimant à gages', d: (n) => `${n} gage${n > 1 ? 's' : ''} au compteur` },
 ]
+const TITRES_JJ = [
+  { cle: 'coupable', nom: 'A tout vécu', d: (n) => `${n} aveu${n > 1 ? 'x' : ''}` },
+  { cle: 'sage', nom: 'Petit ange', d: (n) => `${n} fois innocent, paraît-il` },
+  { cle: 'gage', nom: 'Aimant à gages', d: (n) => `${n} gage${n > 1 ? 's' : ''} au compteur` },
+]
 const LOTS = ['Force tranquille', 'Agent infiltré', 'Mystère de la soirée', 'Survie assurée', 'Sagesse incarnée', 'Regard qui juge', 'Calme suspect', 'Joker humain']
 
 export function titres(g) {
   const res = {}
   const vote = g.jeu !== 'av'
-  for (const t of { av: TITRES, tp: TITRES_TP, qs: TITRES_QS }[g.jeu]) {
+  // En anonyme, le récap ne doit pas trahir les votes ni les aveux.
+  const secret = vote && votesSecrets(g)
+  const trahit = ['rebelle', 'mouton', 'narcisse', 'coupable', 'sage']
+  for (const t of { av: TITRES, tp: TITRES_TP, qs: TITRES_QS, jj: TITRES_JJ }[g.jeu]) {
+    if (secret && trahit.includes(t.cle)) continue
     const c = g.joueurs.filter((j) => !res[j.id] && j.stats[t.cle] > 0).sort((a, b) => b.stats[t.cle] - a.stats[t.cle])[0]
     if (!c) continue
     // Un titre se mérite : personne ne doit avoir fait mieux.
@@ -727,7 +764,7 @@ export function titres(g) {
   for (const j of g.joueurs)
     if (!res[j.id]) {
       const n = j.stats.action + j.stats.verite
-      res[j.id] = { nom: LOTS[i++], detail: vote ? 'a voté avec le cœur' : n ? `${n} défi${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}` : 'a surtout regardé' }
+      res[j.id] = { nom: LOTS[i++], detail: secret ? 'a gardé ses secrets' : g.jeu === 'jj' ? `${j.stats.coupable} aveu${j.stats.coupable > 1 ? 'x' : ''}` : vote ? 'a voté avec le cœur' : n ? `${n} défi${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}` : 'a surtout regardé' }
     }
   return res
 }
@@ -743,6 +780,7 @@ export function etatPublic(g, enLigne) {
       ont: Object.keys(g.pref.votes),
     },
     accords: null,
+    joueurs: g.joueurs.map(({ stats, ...j }) => j), // les compteurs restent sur la télé
     enLigne: g.joueurs.filter((j) => j.tel && enLigne.has(j.tel)).map((j) => j.id),
   }
 }

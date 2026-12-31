@@ -235,8 +235,8 @@ const ECRANS = {
   lobby() {
     const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
     const av = g.jeu === 'av'
-    const gage = { av: true, tp: g.minorite, qs: g.gageElu }[g.jeu]
-    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', !av && gage ? { tp: 'Gage pour la minorité', qs: 'Gage pour l’élu' }[g.jeu] : '', av && g.surprises ? 'Surprises' : '', av && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && gage ? 'Gorgées' : '']
+    const gage = { av: true, tp: g.minorite, qs: g.gageElu, jj: g.vies }[g.jeu]
+    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', !av && gage ? { tp: 'Gage pour la minorité', qs: 'Gage pour l’élu', jj: `${g.vies} vies` }[g.jeu] : '', av && g.surprises ? 'Surprises' : '', av && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && (gage || g.jeu === 'jj') ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',
@@ -354,7 +354,7 @@ const ECRANS = {
     }
   },
   question() {
-    if (g.jeu === 'qs') return ecranQui()
+    if (g.jeu !== 'tp') return ecranQui()
     const { a, b, votes } = g.pref
     const la = attendus(g, enLigne)
     return {
@@ -370,6 +370,7 @@ const ECRANS = {
   },
   resultat() {
     if (g.jeu === 'qs') return ecranElus()
+    if (g.jeu === 'jj') return ecranAveux()
     const { a, b, na, nb, votes, perdants } = g.pref
     const n = na + nb
     const cache = votesSecrets(g)
@@ -404,7 +405,7 @@ const ECRANS = {
     const star = g.jeu === 'qs' && [...g.joueurs].sort((x, y) => y.stats.elu - x.stats.elu)[0]
     const bilan = duo
       ? `Les plus d'accord : ${nomDe(duo.duo[0])} et ${nomDe(duo.duo[1])}, ${duo.oui} fois sur ${duo.n}.`
-      : star?.stats.elu ? `Le groupe a désigné ${esc(star.nom)} ${star.stats.elu} fois.` : g.jeu !== 'av' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
+      : g.jeu === 'jj' ? `${tot('coupable')} aveu${tot('coupable') > 1 ? 'x' : ''} ce soir. Personne n'oubliera.` : star?.stats.elu ? `Le groupe a désigné ${esc(star.nom)} ${star.stats.elu} fois.` : g.jeu !== 'av' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
     return {
       cle: 'recap' + g.debut,
       classe: 'recap',
@@ -420,16 +421,44 @@ function ecranQui() {
   const { texte, votes, voix } = g.pref
   const la = attendus(g, enLigne)
   const un = g.mode === 'un'
+  const jj = g.jeu === 'jj'
+  const consigne = jj
+    ? un ? 'Lève la main si tu l’as déjà fait !' : 'Réponds en secret sur ton téléphone'
+    : un ? 'À trois, tout le monde pointe quelqu’un du doigt !' : 'Votez sur vos téléphones'
   return {
     cle: 'qui' + g.tour,
     classe: 'qui',
-    html: `<p class="annonce">Qui est le plus susceptible de…</p><div class="affiche"><h1 class="${texte.length > 45 ? 'long' : ''}">${esc(texte)}&nbsp;?</h1></div><div id="chrono"></div><div class="jury" id="jury"></div><p class="consigne">${un ? 'À trois, tout le monde pointe quelqu’un du doigt !' : 'Votez sur vos téléphones'}</p>`,
+    html: `<p class="annonce">${jj ? 'Je n’ai jamais…' : 'Qui est le plus susceptible de…'}</p><div class="affiche"><h1 class="${texte.length > 45 ? 'long' : ''}">${esc(texte)}${jj ? '' : '&nbsp;?'}</h1></div><div id="chrono"></div><div class="jury" id="jury"></div><p class="consigne">${consigne}</p>`,
     parts: {
-      '#jury': g.joueurs.map((j) => `<div class="${un ? (voix[j.id] ? 'pret' : '') : votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
+      '#jury': g.joueurs.map((j) => `<div class="${un ? (voix[j.id] || votes[j.id] === 'oui' ? 'pret' : '') : votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
     },
     apres: chronoVote,
   }
 }
+
+function ecranAveux() {
+  const { texte, votes, nb, perdants, conteur } = g.pref
+  const n = g.joueurs.length
+  const cache = votesSecrets(g)
+  const large = Math.min(72, Math.max(28, Math.round((nb / n) * 100)))
+  const cote = (coupable) => {
+    const l = cache ? [] : g.joueurs.filter((j) => (votes[j.id] === 'oui') === coupable)
+    return `<div class="camp ${coupable ? 'coupables' : 'innocents'}" style="width:${coupable ? large : 100 - large}%"><strong>${coupable ? nb : n - nb}</strong><p>${coupable ? 'Déjà fait' : 'Jamais'}</p><div class="supporters">${l
+      .map((j) => `<div class="aveu">${avatar(j.avatar, perdants.includes(j.id) ? 'tremble' : coupable ? '' : 'danse', perdants.includes(j.id) ? 'pleure' : coupable ? 'stress' : 'rire')}<b>${esc(j.nom)}</b>${g.vies ? `<span class="vies">${COEUR}${j.vies}</span>` : ''}</div>`)
+      .join('')}</div></div>`
+  }
+  const mot = perdants.length
+    ? `${liste(perdants)} : plus de vies, gage !`
+    : conteur ? `${nomDe(conteur)}, raconte !` : !nb ? 'Que des anges ce soir !' : nb === n ? 'Tous coupables !' : `${nb} coupable${s(nb)} parmi vous…`
+  const suite = [perdants.length && conteur && `${nomDe(conteur)}, raconte d’abord !`, g.alcool && nb && `Une gorgée pour ${nb > 1 ? 'les coupables' : 'le coupable'}.`].filter(Boolean).join(' ')
+  return {
+    cle: 'aveux' + g.tour + n,
+    classe: 'choix resultat aveux',
+    html: `${cote(true)}${cote(false)}<div class="phrase"><p>Je n’ai jamais ${esc(texte)}</p></div><div class="mot"><h1>${mot}${suite ? `<small>${suite}</small>` : ''}</h1></div>`,
+  }
+}
+
+const COEUR = '<svg viewBox="0 0 24 22"><path d="M12 20L3 11a5 5 0 0 1 9-6 5 5 0 0 1 9 6z" fill="#FF3B6B" stroke="#2B1036" stroke-width="2.5" stroke-linejoin="round"/></svg>'
 
 const COURONNE = '<svg class="couronne" viewBox="0 0 60 40"><path d="M5 36L2 8l15 12L30 3l13 17L58 8l-3 28z" fill="#FFD23F" stroke="#2B1036" stroke-width="5" stroke-linejoin="round"/></svg>'
 

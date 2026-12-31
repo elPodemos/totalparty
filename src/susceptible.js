@@ -1,5 +1,7 @@
+import { SUSCEPTIBLES_SUITE } from './susceptible-suite.js'
+
 // « Qui est le plus susceptible de… » : thème > niveau (soft, modéré, hot) > fins de phrase.
-export const SUSCEPTIBLES = {
+const PREMIER = {
   amour: [
     ["tomber amoureux en vacances", "pleurer devant une comédie romantique", "se marier en premier", "écrire un poème à son crush", "oublier la Saint-Valentin", "faire une demande en mariage ratée", "tomber amoureux de son voisin", "dire « je t'aime » après trois jours", "adopter dix chats au lieu de se mettre en couple", "parler mariage au premier rendez-vous", "arriver en retard à son propre mariage", "épouser quelqu'un de célèbre", "faire une playlist pour chaque crush", "tomber amoureux du serveur", "rester ami avec tous ses ex", "avoir une histoire d'amour digne d'un film", "se marier à Las Vegas", "finir sa vie avec son amour d'enfance"],
     ["se remettre avec son ex", "ghoster quelqu'un après un super rendez-vous", "fouiller le téléphone de son partenaire", "sortir avec deux personnes sans le vouloir", "tomber amoureux d'un pote", "partir au milieu d'un rendez-vous", "mentir sur son profil de rencontre", "faire une crise de jalousie", "sortir avec l'ex d'un ami", "se faire larguer par message", "larguer quelqu'un par message", "dire « je t'aime » sans le penser", "stalker son crush jusqu'en 2012", "annuler un mariage à la dernière minute", "sortir avec quelqu'un pour son argent", "présenter la mauvaise personne à ses parents", "avoir un crush sur un prof", "se consoler d'une rupture en une nuit"],
@@ -36,3 +38,7 @@ export const SUSCEPTIBLES = {
     ["avoir le fantasme le plus surprenant", "avoir une histoire interdite", "cacher un amant dans un placard", "avoir déjà trompé quelqu'un", "avoir une boîte secrète sous son lit", "mentir sur son nombre de conquêtes", "avoir vécu la nuit la plus folle", "être plus coquin qu'il n'en a l'air", "avoir un lieu insolite à son palmarès", "rêver de quelqu'un d'ici", "avoir un carnet de souvenirs torrides", "vivre une aventure avec une personne connue", "avoir un secret coquin que personne n'a deviné", "céder à la tentation ce soir", "avoir déjà fait semblant d'être célibataire", "cacher un crush à toute la pièce", "tout avouer après deux verres", "avoir déjà dit oui à une proposition indécente"],
   ],
 }
+
+export const SUSCEPTIBLES = Object.fromEntries(
+  Object.entries(PREMIER).map(([t, niveaux]) => [t, niveaux.map((l, i) => [...l, ...SUSCEPTIBLES_SUITE[t][i]])]),
+)

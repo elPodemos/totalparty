@@ -111,3 +111,9 @@
 [data-niveau='2'].tel .compte { color: #fff; }
 .tel .cibles .btn { font-size: 0.95rem; }
 .tel .cibles .btn .avatar { width: 2.3rem; }
+.tel .pref .violet { background: #7a35c9; color: #fff; }
+.tel .ligne.aveu-tel { grid-template-columns: 2.6rem 1fr 4.6rem 4.6rem; }
+.tel .ligne.aveu-tel.seul { grid-template-columns: 2.6rem 1fr 7rem; }
+.tel .ligne .violet[aria-pressed='true'] { background: #7a35c9; color: #fff; }
+.tel .ligne .vert[aria-pressed='true'] { background: #137a4b; color: #fff; }
+.tel .aveu-tel .btn { font-size: 0.95rem; }

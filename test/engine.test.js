@@ -446,8 +446,8 @@ const qs = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'qs', ...o.reglages
 const designe = (p, s) => [...s].forEach((c, i) => p.fais({ t: 'preferer', tel: 't' + i, id: p.g.joueurs[i].id, val: p.g.joueurs[+c]?.id }))
 
 test('susceptible : contenu complet', () => {
-  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(SUSCEPTIBLES[t.id][n].length, 18, t.id + n); return SUSCEPTIBLES[t.id][n] }))
-  assert.equal(new Set(tout).size, 378)
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(SUSCEPTIBLES[t.id][n].length, 30, t.id + n); return SUSCEPTIBLES[t.id][n] }))
+  assert.equal(new Set(tout).size, 630)
   for (const x of tout) assert.ok(!/[|{]|\?$/.test(x) && x.length < 75, x)
 })
 
@@ -498,4 +498,53 @@ test('susceptible : un seul téléphone, voix comptées', () => {
   assert.deepEqual(p.g.pref.elus, [p.g.joueurs[1].id])
   p.fais({ t: 'terminer', tel: 't0' })
   assert.equal(p.g.titres[p.g.joueurs[1].id].nom, 'Star de la soirée')
+})
+
+/* ---------- Je n'ai jamais ---------- */
+import { JAMAIS } from '../src/jamais.js'
+const jj = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'jj', ...o.reglages } })
+const avoue = (p, s) => [...s].forEach((c, i) => p.fais({ t: 'preferer', tel: 't' + i, id: p.g.joueurs[i].id, val: c === 'o' ? 'oui' : 'non' }))
+
+test('je n’ai jamais : contenu complet', () => {
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(JAMAIS[t.id][n].length, 24); return JAMAIS[t.id][n] }))
+  assert.equal(new Set(tout).size, 504)
+})
+
+test('je n’ai jamais : vies, gage à zéro puis vies rendues, conteur', () => {
+  const p = jj(3, { reglages: { vies: 3 } })
+  for (let i = 0; i < 3; i++) {
+    assert.equal(etatPublic(p.g, p.ctx.enLigne).pref.votes, null)
+    avoue(p, 'onn')
+    assert.equal(p.g.phase, 'resultat')
+    assert.equal(p.g.pref.conteur, p.g.joueurs[0].id)
+    assert.equal(p.g.joueurs[0].vies, 2 - i)
+    p.fais({ t: 'suivante', tel: 't0' })
+  }
+  assert.equal(p.g.phase, 'sanction')
+  assert.equal(p.g.joueurs[0].vies, 3)
+  assert.equal(p.g.joueurs[1].vies, 3)
+  p.fais({ t: 'suivante', tel: 't0' })
+  assert.equal(p.g.phase, 'question')
+})
+
+test('je n’ai jamais : sans vies et anonyme, un seul téléphone', () => {
+  let p = jj(3, { reglages: { vies: 0, anonyme: true } })
+  avoue(p, 'ooo')
+  assert.equal(p.g.pref.nb, 3)
+  assert.equal(p.g.pref.conteur, null)
+  assert.equal(p.g.pref.perdants.length, 0)
+  const pub = etatPublic(p.g, p.ctx.enLigne)
+  assert.equal(pub.pref.votes, null)
+  assert.ok(!JSON.stringify(pub).includes('coupable'))
+  p.fais({ t: 'terminer', tel: 't0' })
+  assert.ok(Object.values(p.g.titres).every((x) => x.detail === 'a gardé ses secrets'))
+  p = jj(3, { mode: 'un' })
+  p.fais({ t: 'preferer', tel: 't0', id: p.g.joueurs[2].id, val: 'oui' })
+  p.fais({ t: 'reveler', tel: 't0' })
+  assert.equal(p.g.pref.nb, 1)
+  assert.equal(p.g.joueurs[2].vies, 4)
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[2].id })
+  assert.equal(p.g.pref.conteur, null)
+  p.fais({ t: 'terminer', tel: 't0' })
+  assert.equal(p.g.phase, 'recap')
 })
