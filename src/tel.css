@@ -89,3 +89,16 @@
 [data-niveau='2'].tel .page > h1, [data-niveau='2'].tel h2, [data-niveau='2'].tel label, [data-niveau='2'].tel .info, [data-niveau='2'].tel .corps > h1, [data-niveau='2'].tel .corps > p, [data-niveau='2'].tel .sac, [data-niveau='2'].tel .legende, [data-niveau='2'].tel header b, [data-niveau='2'].tel .page > p, [data-niveau='2'].tel .lien, [data-niveau='2'].tel .page > ul span, [data-niveau='2'].tel .bascule { color: #fff; }
 [data-niveau='2'].tel .feuille h2, [data-niveau='2'].tel .feuille label { color: var(--encre); }
 [data-niveau='2'].tele #consigne, [data-niveau='2'].tele .cote, [data-niveau='2'].tele .heros b, [data-niveau='2'].tele .vote, [data-niveau='2'].tele .camps, [data-niveau='2'].tele .recap > h1, [data-niveau='2'].tele .bilan, [data-niveau='2'].tele #monde b, [data-niveau='2'].tele .discret, [data-niveau='2'].tele .annonce, [data-niveau='2'].tele .surprise h1 { color: #fff; }
+.tel .pref { display: grid; gap: 1rem; }
+.tel .pref .btn { padding: 1.7rem 1rem 1.5rem; font-size: 1.3rem; }
+.tel .pref .btn[aria-pressed='true'] { outline: 5px solid var(--jaune); outline-offset: 3px; }
+.tel .pref .btn[aria-pressed='true']::after { content: 'Ton choix'; display: block; margin-top: 0.3rem; font-size: 0.95rem; }
+.tel .lignes { display: grid; gap: 0.6rem; }
+.tel .ligne { display: grid; grid-template-columns: 2.6rem 1fr 3.6rem 3.6rem; align-items: center; gap: 0.5rem; text-align: left; font-weight: 800; }
+.tel .ligne > span { overflow: hidden; text-overflow: ellipsis; }
+.tel .ligne .btn { padding: 0.55rem 0 0.4rem; }
+.tel .ligne .btn[aria-pressed='false'] { background: #fff; color: var(--encre); }
+.tel .aetb { display: grid; gap: 0.4rem; padding: 0.9rem 1rem; text-align: left; font-weight: 700; background: #fff; color: var(--encre); border: 3px solid var(--encre); border-radius: 1.2rem; }
+.tel .aetb b:first-child { color: #c42617; }
+.tel .aetb p + p b:first-child { color: #1d50d8; }
+[data-niveau='2'].tel .ligne > span { color: #fff; }

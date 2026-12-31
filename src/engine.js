@@ -1,14 +1,21 @@
 // Règles du jeu, sans affichage ni réseau. La télé est la seule à faire tourner ce fichier.
-import { CONTENU, DUELS, GAGES, JOKERS, SURPRISES, THEMES } from './contenu.js'
+import { CONTENU, DUELS, GAGES, GAGES_TP, JOKERS, SURPRISES, THEMES } from './contenu.js'
+import { PREFERES } from './preferes.js'
 import { AVATARS } from './avatars.js'
 
 export const MAX_JOUEURS = 8
 export const MIN_JOUEURS = 2
 export const DUREES = [10, 20, 0]
-export const VERSION = 2
+export const VERSION = 3
+export const JEUX = [
+  { id: 'av', nom: 'Action ou vérité', desc: 'La roue désigne, tu assumes' },
+  { id: 'tp', nom: 'Tu préfères', desc: 'Tout le monde vote' },
+]
+export const TEMPS_VOTE = 30 // secondes
 
 // Tout ce que l'hôte peut régler, avec la valeur de départ.
 export const REGLAGES = {
+  jeu: 'av',
   mode: 'tous', // 'un' : seul le téléphone de l'hôte, 'tous' : chacun le sien
   niveau: 0,
   themes: THEMES.map((t) => t.id),
@@ -17,6 +24,7 @@ export const REGLAGES = {
   typesSurprise: SURPRISES.map((s) => s.id),
   jokers: 1, // par joueur, 0 à 3
   typesJoker: JOKERS.map((j) => j.id),
+  minorite: true, // tu préfères : la minorité prend un gage
   alcool: false,
   skip: true, // sinon on fait le défi ou on prend un gage
   chronos: true,
@@ -25,7 +33,7 @@ export const REGLAGES = {
   sons: true,
   animations: true,
 }
-const VALEURS = { mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3] }
+const VALEURS = { jeu: JEUX.map((j) => j.id), mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3] }
 const LISTES = { themes: THEMES, typesSurprise: SURPRISES, typesJoker: JOKERS }
 export const reglagesDe = (g) => Object.fromEntries(Object.keys(REGLAGES).map((k) => [k, g[k]]))
 const CHANCE = [0, 0.2, 0.45]
@@ -38,6 +46,7 @@ export function nouvellePartie(code, reglages) {
     v: VERSION,
     code,
     // lobby | roue | spin | surprise | choix | carte | vote | verdict | designer | peine | gage | recap
+    // tu préfères : question | resultat | sanction | recap
     phase: 'lobby',
     hote: null,
     joueurs: [],
@@ -49,6 +58,8 @@ export function nouvellePartie(code, reglages) {
     surprise: null, // { type, autre }
     peine: null, // { qui, fois } : gage ou gorgées à choisir
     lanceur: null,
+    pref: null, // { a, b, votes, fin } : question de « tu préfères »
+    accords: {}, // paires de joueurs : [fois d'accord, fois comparées]
     dernier: null,
     carte: null,
     vote: null,
@@ -71,7 +82,7 @@ const memeNom = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr'
 export const peutAgir = (g, tel, id) =>
   estHote(g, tel) || (g.mode === 'tous' && !!id && joueurDuTel(g, tel)?.id === id)
 
-const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0, duel: 0 })
+const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0, duel: 0, rebelle: 0, mouton: 0 })
 const jokersDepart = (g) => (g.typesJoker.length ? g.jokers : 0)
 
 function avatarLibre(g, voulu, sauf) {
@@ -179,7 +190,75 @@ export const peutDoubler = (g) => jokerPossible(g, 'double') && !g.carte.refuse
 
 function vide(g) {
   g.actif = g.tourDe = null
-  g.carte = g.vote = g.verdict = g.gage = g.surprise = g.peine = null
+  g.carte = g.vote = g.verdict = g.gage = g.surprise = g.peine = g.pref = null
+}
+
+/* ---------- Tu préfères ---------- */
+
+export const questions = (niveau, themes) =>
+  themes.flatMap((t) =>
+    PREFERES[t][niveau].map((brut, i) => {
+      const [a, b] = brut.split(' | ')
+      return { id: `tp-${t}-${niveau}-${i}`, a, b }
+    }),
+  )
+
+// Ceux dont on attend la réponse : pas les téléphones déconnectés.
+export const attendus = (g, enLigne) => g.joueurs.filter((j) => g.mode === 'un' || !j.tel || enLigne.has(j.tel)).map((j) => j.id)
+
+function versQuestion(g, ctx) {
+  vide(g)
+  g.tour++
+  g.phase = 'question'
+  g.pref = {
+    ...tire(questions(g.niveau, g.themes), ctx),
+    votes: {},
+    fin: g.chronos && g.mode === 'tous' ? ctx.now + TEMPS_VOTE * 1000 : 0,
+  }
+}
+
+const camp = (g, val) => g.joueurs.filter((j) => g.pref.votes[j.id] === val).map((j) => j.id)
+
+function revele(g, ctx, ev) {
+  const [a, b] = [camp(g, 'a'), camp(g, 'b')]
+  const petit = a.length < b.length ? a : b
+  const grand = petit === a ? b : a
+  // Égalité ou unanimité : pas de minorité.
+  const perdants = a.length !== b.length ? petit : []
+  g.phase = 'resultat'
+  Object.assign(g.pref, { fin: 0, na: a.length, nb: b.length, perdants: g.minorite ? perdants : [] })
+  if (perdants.length) {
+    perdants.forEach((id) => joueur(g, id).stats.rebelle++)
+    grand.forEach((id) => joueur(g, id).stats.mouton++)
+  }
+  const tous = [...a, ...b].sort()
+  tous.forEach((x, i) =>
+    tous.slice(i + 1).forEach((y) => {
+      const p = (g.accords[x + ' ' + y] ??= [0, 0])
+      if (g.pref.votes[x] === g.pref.votes[y]) p[0]++
+      p[1]++
+    }),
+  )
+  ev.push({ t: 'resultat' })
+}
+
+const toutVote = (g, ctx) => attendus(g, ctx.enLigne).every((id) => g.pref.votes[id])
+
+function suitePref(g, ctx, ev) {
+  if (tempsEcoule(g, ctx.now)) finPartie(g)
+  else {
+    versQuestion(g, ctx)
+    ev.push({ t: 'carte' })
+  }
+}
+
+// Les deux joueurs qui pensent le plus pareil, s'il y a assez de questions pour en juger.
+export function ames(g) {
+  const l = Object.entries(g.accords)
+    .map(([k, [oui, n]]) => ({ duo: k.split(' '), oui, n }))
+    .filter((p) => p.n >= 3 && p.oui > 0 && p.duo.every((id) => joueur(g, id)))
+    .sort((x, y) => y.oui / y.n - x.oui / x.n || y.n - x.n)
+  return l[0] ?? null
 }
 
 function finPartie(g) {
@@ -254,6 +333,16 @@ function retire(g, id, ctx, ev) {
   ev.push({ t: 'depart' })
   if (g.phase === 'lobby' || g.phase === 'recap') return
   if (g.joueurs.length < MIN_JOUEURS) return finPartie(g)
+  if (g.pref) {
+    delete g.pref.votes[id]
+    if (g.phase === 'question') {
+      if (g.mode === 'tous' && toutVote(g, ctx)) revele(g, ctx, ev)
+    } else {
+      g.pref.perdants = g.pref.perdants.filter((p) => p !== id)
+      if (g.phase === 'sanction' && !g.pref.perdants.length) suitePref(g, ctx, ev)
+    }
+    return
+  }
   if (g.actif === id) {
     if (g.tourDe && g.tourDe !== id && joueur(g, g.tourDe)) return finTour(g, ctx)
     if (!mancheFinie(g, ctx.now)) versRoue(g)
@@ -360,10 +449,35 @@ export function applique(g, m, ctx) {
     case 'demarrer':
       if (!hote || g.phase !== 'lobby' || g.joueurs.length < MIN_JOUEURS || !g.themes.length) break
       g.joueurs.forEach((j) => Object.assign(j, { stats: stats0(), jokers: jokersDepart(g) }))
-      Object.assign(g, { manche: 1, passes: [], dernier: null, lanceur: g.hote, debut: ctx.now, titres: null })
-      g.tour++
-      versRoue(g)
+      Object.assign(g, { manche: 1, passes: [], dernier: null, lanceur: g.hote, debut: ctx.now, titres: null, accords: {}, surpriseAvant: false })
+      if (g.jeu === 'tp') versQuestion(g, ctx)
+      else {
+        g.tour++
+        versRoue(g)
+      }
       ev.push({ t: 'debut' })
+      break
+    case 'preferer':
+      if (g.phase !== 'question' || !joueur(g, m.id) || !peutAgir(g, m.tel, m.id) || !['a', 'b'].includes(m.val)) break
+      g.pref.votes[m.id] = m.val
+      ev.push({ t: 'bulletin' })
+      // Avec un seul téléphone, l'hôte peut corriger avant de révéler.
+      if (g.mode === 'tous' && toutVote(g, ctx)) revele(g, ctx, ev)
+      break
+    case 'reveler':
+      if (g.phase === 'question' && hote) revele(g, ctx, ev)
+      break
+    case '_tempsVote':
+      if (g.phase === 'question' && g.pref.fin) revele(g, ctx, ev)
+      break
+    case 'suivante':
+      if (!hote || !['resultat', 'sanction'].includes(g.phase)) break
+      if (g.phase === 'resultat' && g.pref.perdants.length) {
+        g.pref.gage = tire(GAGES_TP.map((texte, i) => ({ id: 'g' + i, texte })), ctx).texte
+        g.pref.perdants.forEach((id) => joueur(g, id).stats.gage++)
+        g.phase = 'sanction'
+        ev.push({ t: 'gage' })
+      } else suitePref(g, ctx, ev)
       break
     case 'lancer':
       if (g.phase !== 'roue' || !peutAgir(g, m.tel, g.lanceur)) break
@@ -539,11 +653,17 @@ const TITRES = [
   { cle: 'verite', nom: 'Livre ouvert', d: (n) => `${n} vérité${n > 1 ? 's' : ''} balancée${n > 1 ? 's' : ''}` },
   { cle: 'cible', nom: 'Cible préférée', d: (n) => `dans ${n} défi${n > 1 ? 's' : ''} des autres` },
 ]
+const TITRES_TP = [
+  { cle: 'rebelle', nom: 'Esprit rebelle', d: (n) => `${n} fois à contre-courant` },
+  { cle: 'mouton', nom: 'Voix du peuple', d: (n) => `${n} fois avec la majorité` },
+  { cle: 'gage', nom: 'Aimant à gages', d: (n) => `${n} gage${n > 1 ? 's' : ''} au compteur` },
+]
 const LOTS = ['Force tranquille', 'Agent infiltré', 'Mystère de la soirée', 'Survie assurée', 'Sagesse incarnée', 'Regard qui juge', 'Calme suspect', 'Joker humain']
 
 export function titres(g) {
   const res = {}
-  for (const t of TITRES) {
+  const tp = g.jeu === 'tp'
+  for (const t of tp ? TITRES_TP : TITRES) {
     const c = g.joueurs.filter((j) => !res[j.id] && j.stats[t.cle] > 0).sort((a, b) => b.stats[t.cle] - a.stats[t.cle])[0]
     if (!c) continue
     // Un titre se mérite : personne ne doit avoir fait mieux.
@@ -554,7 +674,7 @@ export function titres(g) {
   for (const j of g.joueurs)
     if (!res[j.id]) {
       const n = j.stats.action + j.stats.verite
-      res[j.id] = { nom: LOTS[i++], detail: n ? `${n} défi${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}` : 'a surtout regardé' }
+      res[j.id] = { nom: LOTS[i++], detail: tp ? 'a voté avec le cœur' : n ? `${n} défi${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}` : 'a surtout regardé' }
     }
   return res
 }
@@ -564,6 +684,12 @@ export function etatPublic(g, enLigne) {
   return {
     ...g,
     vote: g.vote && { votants: g.vote.votants, main: g.vote.main, ont: Object.keys(g.vote.voix) },
+    pref: g.pref && {
+      ...g.pref,
+      votes: g.phase === 'question' || (g.anonyme && !g.minorite) ? null : g.pref.votes,
+      ont: Object.keys(g.pref.votes),
+    },
+    accords: null,
     enLigne: g.joueurs.filter((j) => j.tel && enLigne.has(j.tel)).map((j) => j.id),
   }
 }

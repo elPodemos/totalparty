@@ -163,3 +163,30 @@
   .tele #reactions div { animation-duration: 2.6s !important; }
 }
 .tele .bulle h2.tous, .tele .bulle h2.duo { font-size: 3.4rem; }
+
+/* Tu préfères */
+.tele .preferes .moitie { padding: 0; }
+.tele .preferes .moitie p { width: 35rem; max-height: 30rem; font: 400 3.9rem/1.12 'Titan One'; text-align: center; -webkit-text-stroke: 0.7rem var(--encre); paint-order: stroke fill; }
+.tele .preferes .action p { margin-left: 4rem; }
+.tele .preferes .verite p { margin-right: 4rem; }
+.tele .titre-tp { position: absolute; top: 6.4rem; width: 100%; text-align: center; }
+.tele .titre-tp h1, .tele .mot h1 { display: inline-block; padding: 1rem 2.4rem 0.8rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+.tele .titre-tp h1 { font-size: 4rem; }
+.tele .ou { position: absolute; top: 50%; left: 50%; width: 9rem; height: 9rem; margin: -4.5rem 0 0 -4.5rem; font: 400 3.6rem/7.6rem 'Titan One'; text-align: center; background: var(--jaune); border: 0.6rem solid var(--encre); border-radius: 50%; }
+.tele .preferes #chrono { position: absolute; left: 3rem; bottom: 2.5rem; }
+.tele .jury { position: absolute; bottom: 2.5rem; width: 100%; display: flex; justify-content: center; }
+.tele .jury div { width: 7rem; margin: 0 0.5rem; }
+.tele .jury .absent { opacity: 0.2; }
+.tele .resultat { display: flex; }
+.tele .camp { position: relative; height: 100%; padding: 8rem 1.6rem 0; color: #fff; text-align: center; animation: camp 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.tele .camp.a { background: var(--action); border-right: 0.6rem solid var(--encre); }
+.tele .camp.b { background: var(--verite); }
+@keyframes camp { 0% { width: 50%; } }
+.tele .camp strong { display: block; font: 400 8rem/1 'Titan One'; -webkit-text-stroke: 0.9rem var(--encre); paint-order: stroke fill; }
+.tele .camp p { margin: 1rem auto 0; max-width: 44rem; font-size: 2.5rem; font-weight: 800; line-height: 1.15; text-shadow: 0 0.15rem 0 var(--encre); }
+.tele .supporters { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1.6rem; }
+.tele .supporters .avatar { width: 8.4rem; margin: 0.3rem; }
+.tele .mot { position: absolute; bottom: 3rem; left: 12%; width: 76%; text-align: center; }
+.tele .mot h1 { font-size: 3.2rem; }
+.tele .bulle .ou-boire { margin-top: 1.4rem; color: #7a35c9; }
+.tele .gage .bulle h2 { padding-right: 0; }

@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { ouvreTele, adresse } from './net/index.js'
-import { applique, choisisseur, etatPublic, joueur, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, VERSION } from './engine.js'
+import { ames, applique, attendus, choisisseur, etatPublic, joueur, JEUX, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, TEMPS_VOTE, VERSION } from './engine.js'
 import { NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { avatar, couleur, dessin } from './avatars.js'
 import { coupe, debloque, sonActif, sons } from './son.js'
@@ -24,6 +24,7 @@ let minuterie = { cle: '', id: 0 }
 const $ = (s) => document.querySelector(s)
 const nomDe = (id) => esc(joueur(g, id)?.nom)
 const deNom = (id) => esc(remplit('de {j}', joueur(g, id).nom)) // de Tom, d'Ana
+const liste = (ids) => ids.map(nomDe).join(', ').replace(/, ([^,]*)$/, ' et $1')
 const s = (n) => (n > 1 ? 's' : '')
 
 export async function lanceTele(racine) {
@@ -118,7 +119,7 @@ async function nouveauSalon() {
 function joue(m) {
   const ev = applique(g, m, { now: Date.now(), rand: Math.random, vus, enLigne })
   if (m.t !== 'reaction') publie()
-  if (['choisir', 'refuser', 'gage', 'peine', 'gagnant', 'designer'].includes(m.t)) garde('tp-vus', [...vus])
+  if (['choisir', 'refuser', 'gage', 'peine', 'gagnant', 'designer', 'demarrer', 'suivante'].includes(m.t)) garde('tp-vus', [...vus])
   if (m.t === 'demarrer') garde('tp-reglages', reglagesDe(g)) // repris au prochain salon
   ev.forEach(anime)
 }
@@ -135,6 +136,7 @@ function programme() {
   let delai = 0
   let t = ''
   if (g.phase === 'spin') [t, delai] = ['_arrete', DUREE_SPIN + 1700]
+  if (g.phase === 'question' && g.pref.fin) [t, delai] = ['_tempsVote', Math.max(0, g.pref.fin - Date.now())]
   if (g.phase === 'surprise') [t, delai] = ['_revele', 5200]
   if (g.phase === 'verdict') [t, delai] = ['_suite', 4200]
   if (g.phase === 'carte' && g.carte.fin && !g.carte.sonne) [t, delai] = ['_sonne', Math.max(0, g.carte.fin - Date.now())]
@@ -175,7 +177,7 @@ function bandeau() {
   if (!['lobby', 'recap'].includes(g.phase)) {
     const reste = Math.ceil((g.duree * 60000 - (Date.now() - g.debut)) / 60000)
     h = `<span class="logo">TotalParty</span><span>${
-      tempsEcoule(g, Date.now()) ? 'Dernière manche !' : `Manche ${g.manche}${g.duree ? `, encore ${reste} min` : ''}`
+      tempsEcoule(g, Date.now()) ? (g.jeu === 'tp' ? 'Dernière question !' : 'Dernière manche !') : [g.jeu === 'av' && `Manche ${g.manche}`, g.duree && `encore ${reste} min`].filter(Boolean).join(', ').replace(/^e/, 'E') || 'Tu préfères'
     }</span>`
   }
   pose('#bandeau', h)
@@ -232,7 +234,8 @@ function bulle() {
 const ECRANS = {
   lobby() {
     const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
-    const regles = [NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', g.surprises ? 'Surprises' : '', g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool ? 'Gorgées' : '']
+    const tp = g.jeu === 'tp'
+    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', tp && g.minorite ? 'Gage pour la minorité' : '', !tp && g.surprises ? 'Surprises' : '', !tp && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',
@@ -349,13 +352,59 @@ const ECRANS = {
         }</div>`,
     }
   },
+  question() {
+    const { a, b, votes } = g.pref
+    const la = attendus(g, enLigne)
+    return {
+      cle: 'question' + g.tour,
+      classe: 'choix preferes',
+      html: `<div class="moitie action"><p>${esc(a)}</p></div><div class="moitie verite"><p>${esc(b)}</p></div>
+        <div class="titre-tp"><h1>Tu préfères…</h1></div><div class="ou">ou</div><div id="chrono"></div><div class="jury" id="jury"></div>`,
+      parts: {
+        '#jury': g.joueurs.map((j) => `<div class="${votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
+      },
+      apres: chronoVote,
+    }
+  },
+  resultat() {
+    const { a, b, na, nb, votes, perdants } = g.pref
+    const n = na + nb
+    const cache = g.anonyme && !g.minorite
+    const pc = n ? Math.round((na / n) * 100) : 50
+    const large = Math.min(72, Math.max(28, pc))
+    const cote = (val, texte, nb, part) => {
+      const ids = g.joueurs.filter((j) => votes[j.id] === val)
+      return `<div class="camp ${val}" style="width:${val === 'a' ? large : 100 - large}%"><strong>${n ? part : 0} %</strong><p>${esc(texte)}</p><div class="supporters">${
+        cache ? '' : ids.map((j) => avatar(j.avatar, perdants.includes(j.id) ? 'tremble' : 'danse', perdants.includes(j.id) ? 'pleure' : 'rire')).join('')
+      }</div></div>`
+    }
+    const mot = !n ? 'Personne n’a voté !' : perdants.length ? `Gage pour ${liste(perdants)} !` : !na || !nb ? 'Unanimité !' : na === nb ? 'Égalité parfaite !' : 'La majorité a parlé.'
+    return {
+      cle: 'resultat' + g.tour + g.joueurs.length,
+      classe: 'choix resultat',
+      html: `${cote('a', a, na, pc)}${cote('b', b, nb, 100 - pc)}<div class="mot"><h1>${mot}</h1></div>`,
+    }
+  },
+  sanction() {
+    const { gage, perdants } = g.pref
+    return {
+      cle: 'sanction' + g.tour + perdants.length,
+      classe: 'carte gage',
+      html: `<div class="heros">${perdants.length > 1 ? `<div class="foule">${perdants.map((id) => avatar(joueur(g, id).avatar, 'tremble', 'pleure')).join('')}</div>` : avatar(joueur(g, perdants[0]).avatar, 'tremble', 'pleure')}<b>${liste(perdants)}</b></div>
+        <div class="bulle"><h2>${perdants.length > 1 ? 'Gage de groupe !' : 'Gage !'}</h2><p class="${taille(gage)}">${esc(gage)}</p>${g.alcool ? `<p class="petit ou-boire">Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>`,
+    }
+  },
   recap() {
     const tot = (k) => g.joueurs.reduce((a, j) => a + j.stats[k], 0)
     const [a, v] = [tot('action'), tot('verite')]
+    const duo = g.jeu === 'tp' && ames(g)
+    const bilan = duo
+      ? `Les plus d'accord : ${nomDe(duo.duo[0])} et ${nomDe(duo.duo[1])}, ${duo.oui} fois sur ${duo.n}.`
+      : g.jeu === 'tp' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
     return {
       cle: 'recap' + g.debut,
       classe: 'recap',
-      html: `<h1>Quelle soirée !</h1><p class="bilan">${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.</p>
+      html: `<h1>Quelle soirée !</h1><p class="bilan">${bilan}</p>
         <div class="titres n${g.joueurs.length}">${g.joueurs.map((j, i) => `<div class="titre" style="animation-delay:${0.4 + i * 0.35}s">${avatar(j.avatar, j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'tremble' : 'danse', j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'pleure' : 'rire')}<b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`).join('')}</div>`,
     }
   },
@@ -447,17 +496,37 @@ function chrono() {
     if (fin && n !== avant && n <= 5 && n > 0) sons.tic()
     avant = n
     const tourne = fin && !sonne
-    pose('#chrono', `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff" stroke="#2B1036" stroke-width="12"/><circle cx="50" cy="50" r="42" fill="none" stroke="${n <= 5 ? '#FF4D3D' : '#FFD23F'}" stroke-width="7" stroke-dasharray="${((reste / sec) * 263.9).toFixed(1)} 264" transform="rotate(-90 50 50)"/><text x="50" y="62" text-anchor="middle" font-size="34">${n}</text></svg><span>${sonne ? 'Temps écoulé !' : tourne || note() ? '' : 'Chrono prêt'}</span>`)
+    pose('#chrono', `${cadran(reste, sec)}<span>${sonne ? 'Temps écoulé !' : tourne || note() ? '' : 'Chrono prêt'}</span>`)
   }
   maj()
   if (fin && !sonne) tictac = setInterval(maj, 100)
 }
 
+function chronoVote() {
+  clearInterval(tictac)
+  const { fin, id } = g.pref
+  if (!fin) return
+  let avant = -1
+  const maj = () => {
+    if (g.phase !== 'question' || g.pref.id !== id) return clearInterval(tictac)
+    const n = Math.max(0, Math.ceil((fin - Date.now()) / 1000))
+    if (n === avant) return
+    avant = n
+    if (n <= 5 && n > 0) sons.tic()
+    pose('#chrono', cadran(n, TEMPS_VOTE))
+  }
+  maj()
+  tictac = setInterval(maj, 200)
+}
+
+const cadran = (n, total) =>
+  `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff" stroke="#2B1036" stroke-width="12"/><circle cx="50" cy="50" r="42" fill="none" stroke="${n <= 5 ? '#FF4D3D' : '#FFD23F'}" stroke-width="7" stroke-dasharray="${((n / total) * 263.9).toFixed(1)} 264" transform="rotate(-90 50 50)"/><text x="50" y="62" text-anchor="middle" font-size="34">${Math.ceil(n)}</text></svg>`
+
 /* ---------- Événements ---------- */
 
 function anime(e) {
   if (e.t === 'reaction') return reaction(e)
-  const son = { surprise: 'surprise', renvoi: 'renvoi', double: 'double', arrivee: 'arrivee', depart: 'depart', niveau: 'pop', debut: 'gagne', carte: 'carte', vote: 'vote', bulletin: 'pop', accepte: 'accepte', refuse: 'refuse', gage: 'gage', sonne: 'sonne', bravo: 'bravo', recap: 'recap' }[e.t]
+  const son = { resultat: 'gagne', surprise: 'surprise', renvoi: 'renvoi', double: 'double', arrivee: 'arrivee', depart: 'depart', niveau: 'pop', debut: 'gagne', carte: 'carte', vote: 'vote', bulletin: 'pop', accepte: 'accepte', refuse: 'refuse', gage: 'gage', sonne: 'sonne', bravo: 'bravo', recap: 'recap' }[e.t]
   sons[son]?.()
   if (e.t === 'bravo') confettis(90)
   if (e.t === 'surprise') confettis(60)

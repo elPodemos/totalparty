@@ -363,3 +363,79 @@ test('parties au hasard : jamais bloqué, toujours cohérent', () => {
     }
   }
 })
+
+/* ---------- Tu préfères ---------- */
+import { GAGES_TP } from '../src/contenu.js'
+import { PREFERES } from '../src/preferes.js'
+import { ames } from '../src/engine.js'
+
+test('tu préfères : contenu complet', () => {
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(PREFERES[t.id][n].length, 6); return PREFERES[t.id][n] }))
+  assert.equal(new Set(tout).size, 126)
+  for (const q of tout) assert.equal(q.split(' | ').length, 2, q)
+  for (const x of GAGES_TP) assert.ok(!/\btours?\b(?! de la pièce)|roue|ce défi/.test(x), x)
+})
+const tp = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'tp', ...o.reglages } })
+const votes = (p, s) => p.g.joueurs.slice(0, s.length).forEach((j, i) => s[i] !== '-' && p.fais({ t: 'preferer', tel: j.tel ?? 't0', id: j.id, val: s[i] }))
+
+test('tu préfères : la minorité prend un gage, sauf égalité et unanimité', () => {
+  const p = tp(4)
+  votes(p, 'aab')
+  assert.equal(p.g.phase, 'question')
+  assert.equal(etatPublic(p.g, p.ctx.enLigne).pref.votes, null, 'votes secrets avant la fin')
+  p.fais({ t: 'preferer', tel: 't3', id: p.g.joueurs[0].id, val: 'b' })
+  assert.equal(p.g.pref.votes[p.g.joueurs[0].id], 'a', 'on ne vote pas pour un autre')
+  votes(p, '---a')
+  assert.equal(p.g.phase, 'resultat')
+  assert.deepEqual(p.g.pref.perdants, [p.g.joueurs[2].id])
+  p.fais({ t: 'suivante', tel: 't1' })
+  assert.equal(p.g.phase, 'resultat', "seul l'hôte avance")
+  p.fais({ t: 'suivante', tel: 't0' })
+  assert.equal(p.g.phase, 'sanction')
+  p.fais({ t: 'suivante', tel: 't0' })
+  for (const s of ['aabb', 'aaaa']) {
+    votes(p, s)
+    assert.equal(p.g.phase, 'resultat')
+    assert.equal(p.g.pref.perdants.length, 0)
+    p.fais({ t: 'suivante', tel: 't0' })
+    assert.equal(p.g.phase, 'question')
+  }
+})
+
+test('tu préfères : option minorité coupée, votes anonymes, un seul téléphone, chrono, fin', () => {
+  let p = tp(3, { reglages: { minorite: false, anonyme: true } })
+  votes(p, 'aab')
+  assert.equal(p.g.pref.perdants.length, 0)
+  assert.equal(etatPublic(p.g, p.ctx.enLigne).pref.votes, null)
+  p = tp(3, { mode: 'un' })
+  votes(p, 'aab')
+  assert.equal(p.g.phase, 'question', "l'hôte peut corriger")
+  p.fais({ t: 'reveler', tel: 't0' })
+  assert.equal(p.g.pref.na, 2)
+  p = tp(3)
+  votes(p, 'a')
+  p.fais({ t: '_tempsVote' })
+  assert.equal(p.g.phase, 'resultat')
+  p.ctx.now = 11 * 60000
+  p.fais({ t: 'suivante', tel: 't0' })
+  assert.equal(p.g.phase, 'recap')
+  assert.equal(Object.keys(p.g.titres).length, 3)
+})
+
+test('tu préfères : téléphone éteint non attendu, départs, affinités', () => {
+  const p = tp(4)
+  p.ctx.enLigne.delete('t3')
+  for (let i = 0; i < 4; i++) {
+    votes(p, 'aab')
+    assert.equal(p.g.phase, 'resultat')
+    p.fais({ t: 'suivante', tel: 't0' })
+    p.fais({ t: 'suivante', tel: 't0' })
+  }
+  assert.deepEqual(ames(p.g).duo, [p.g.joueurs[0].id, p.g.joueurs[1].id].sort())
+  votes(p, 'ab')
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[2].id })
+  assert.equal(p.g.phase, 'resultat')
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[2].id })
+  p.fais({ t: 'retirer', tel: 't0', id: p.g.joueurs[1].id })
+  assert.equal(p.g.phase, 'recap')
+})

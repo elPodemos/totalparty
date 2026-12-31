@@ -551,3 +551,15 @@ export const GAGES = [
   'Danse la macarena en entier, sans musique.',
   'Salue la télé comme si c\'était la reine à chaque nouveau tour, trois fois.',
 ]
+
+// Dans « Tu préfères » il n'y a ni tour ni roue : on compte en questions.
+export const GAGES_TP = GAGES.map((t) =>
+  t
+    .replace("jusqu'à ton prochain tour", 'pendant deux questions')
+    .replace("jusqu'au prochain lancer de roue", "jusqu'à la prochaine question")
+    .replace('pendant un tour complet', 'pendant toute une question')
+    .replace('pendant un tour', 'pendant une question')
+    .replace('pendant deux tours', 'pendant deux questions')
+    .replace('à chaque nouveau tour, trois fois', 'aux trois prochaines questions')
+    .replace('pour avoir refusé ce défi', 'pour tes goûts douteux'),
+)
