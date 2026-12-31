@@ -1,6 +1,6 @@
 # TotalParty
 
-Jeux de soirée sur la télé (Action ou vérité, Tu préfères, Qui est le plus susceptible, Je n'ai jamais), avec le téléphone comme télécommande. De 2 à 8 joueurs.
+Jeux de soirée sur la télé (Action ou vérité, Tu préfères, Qui est le plus susceptible, Je n'ai jamais), avec le téléphone comme télécommande. De 2 à 12 joueurs.
 
 ## Essayer chez soi
 

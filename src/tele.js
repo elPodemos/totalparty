@@ -25,6 +25,8 @@ const $ = (s) => document.querySelector(s)
 const nomDe = (id) => esc(joueur(g, id)?.nom)
 const deNom = (id) => esc(remplit('de {j}', joueur(g, id).nom)) // de Tom, d'Ana
 const liste = (ids) => ids.map(nomDe).join(', ').replace(/, ([^,]*)$/, ' et $1')
+// Au-delà de cinq noms, la liste ne tient plus à l'écran.
+const groupe = (ids) => (ids.length > 5 ? `${ids.length} joueurs` : liste(ids))
 const s = (n) => (n > 1 ? 's' : '')
 
 export async function lanceTele(racine) {
@@ -159,6 +161,8 @@ function pose(sel, html) {
 function affiche() {
   document.body.dataset.niveau = g.niveau
   document.body.classList.toggle('fige', !g.animations)
+  $('#cadre').classList.toggle('places12', g.joueurs.length >= 8)
+  $('#cadre').classList.toggle('tablee', g.joueurs.length > 8)
   coupe(!g.sons)
   const e = ECRANS[g.phase]()
   if (e.cle !== cleEcran) {
@@ -248,7 +252,7 @@ const ECRANS = {
         </div>
         <div class="salle"><div id="monde"></div><p id="consigne"></p><p id="regles"></p></div>`,
       parts: {
-        '#monde': Array.from({ length: MAX_JOUEURS }, (_, i) => {
+        '#monde': Array.from({ length: g.joueurs.length < 8 ? 8 : MAX_JOUEURS }, (_, i) => {
           const j = g.joueurs[i]
           return j
             ? `<div class="perso">${avatar(j.avatar)}<b>${esc(j.nom)}</b></div>`
@@ -382,7 +386,7 @@ const ECRANS = {
         cache ? '' : ids.map((j) => avatar(j.avatar, perdants.includes(j.id) ? 'tremble' : 'danse', perdants.includes(j.id) ? 'pleure' : 'rire')).join('')
       }</div></div>`
     }
-    const mot = !n ? 'Personne n’a voté !' : perdants.length ? `Gage pour ${liste(perdants)} !` : !na || !nb ? 'Unanimité !' : na === nb ? 'Égalité parfaite !' : 'La majorité a parlé.'
+    const mot = !n ? 'Personne n’a voté !' : perdants.length ? `Gage pour ${groupe(perdants)} !` : !na || !nb ? 'Unanimité !' : na === nb ? 'Égalité parfaite !' : 'La majorité a parlé.'
     return {
       cle: 'resultat' + g.tour + g.joueurs.length,
       classe: 'choix resultat',
@@ -394,7 +398,7 @@ const ECRANS = {
     return {
       cle: 'sanction' + g.tour + perdants.length,
       classe: 'carte gage',
-      html: `<div class="heros">${perdants.length > 1 ? `<div class="foule">${perdants.map((id) => avatar(joueur(g, id).avatar, 'tremble', 'pleure')).join('')}</div>` : avatar(joueur(g, perdants[0]).avatar, 'tremble', 'pleure')}<b>${liste(perdants)}</b></div>
+      html: `<div class="heros">${perdants.length > 1 ? `<div class="foule">${perdants.map((id) => avatar(joueur(g, id).avatar, 'tremble', 'pleure')).join('')}</div>` : avatar(joueur(g, perdants[0]).avatar, 'tremble', 'pleure')}<b>${groupe(perdants)}</b></div>
         <div class="bulle"><h2>${perdants.length > 1 ? 'Gage de groupe !' : 'Gage !'}</h2><p class="${taille(gage)}">${esc(gage)}</p>${g.alcool ? `<p class="petit ou-boire">Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>`,
     }
   },
@@ -405,7 +409,7 @@ const ECRANS = {
     const star = g.jeu === 'qs' && [...g.joueurs].sort((x, y) => y.stats.elu - x.stats.elu)[0]
     const bilan = duo
       ? `Les plus d'accord : ${nomDe(duo.duo[0])} et ${nomDe(duo.duo[1])}, ${duo.oui} fois sur ${duo.n}.`
-      : g.jeu === 'jj' ? `${tot('coupable')} aveu${tot('coupable') > 1 ? 'x' : ''} ce soir. Personne n'oubliera.` : star?.stats.elu ? `Le groupe a désigné ${esc(star.nom)} ${star.stats.elu} fois.` : g.jeu !== 'av' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
+      : g.jeu === 'jj' ? `${tot('coupable')} aveu${tot('coupable') > 1 ? 'x' : ''} ce soir. Personne n'oubliera.` : star && star.stats.elu ? `Le groupe a désigné ${esc(star.nom)} ${star.stats.elu} fois.` : g.jeu !== 'av' ? 'Voici vos titres.' : `${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.`
     return {
       cle: 'recap' + g.debut,
       classe: 'recap',
@@ -448,7 +452,7 @@ function ecranAveux() {
       .join('')}</div></div>`
   }
   const mot = perdants.length
-    ? `${liste(perdants)} : plus de vies, gage !`
+    ? `${groupe(perdants)} : plus de vies, gage !`
     : conteur ? `${nomDe(conteur)}, raconte !` : !nb ? 'Que des anges ce soir !' : nb === n ? 'Tous coupables !' : `${nb} coupable${s(nb)} parmi vous…`
   const suite = [perdants.length && conteur && `${nomDe(conteur)}, raconte d’abord !`, g.alcool && nb && `Une gorgée pour ${nb > 1 ? 'les coupables' : 'le coupable'}.`].filter(Boolean).join(' ')
   return {
@@ -467,7 +471,7 @@ function ecranElus() {
   const max = Math.max(1, ...Object.values(scores))
   const total = Object.values(scores).reduce((a, n) => a + n, 0)
   const cache = g.mode === 'un' || votesSecrets(g)
-  const mot = !total ? 'Personne n’a voté !' : !elus.length ? 'Égalité générale, personne ne sort du lot !' : `${elus.length > 1 ? 'Ex æquo' : 'Sans surprise'} : ${liste(elus)}${perdants.length ? ', gage !' : ' !'}`
+  const mot = !total ? 'Personne n’a voté !' : !elus.length ? 'Égalité générale, personne ne sort du lot !' : `${elus.length > 1 ? 'Ex æquo' : 'Sans surprise'} : ${groupe(elus)}${perdants.length ? ', gage !' : ' !'}`
   return {
     cle: 'elus' + g.tour + g.joueurs.length,
     classe: 'elus',
@@ -494,9 +498,10 @@ function ecranRoue(cote) {
   const seg = parts()
   const pas = 360 / seg.length
   const p = (a, r) => [r * Math.sin((a * Math.PI) / 180), -r * Math.cos((a * Math.PI) / 180)].map((x) => x.toFixed(1)).join(' ')
-  const ech = seg.length > 6 ? 1.25 : 1.55
+  const serre = seg.length > 8 // noms écrits le long du rayon
+  const ech = serre ? 1.1 : seg.length > 6 ? 1.25 : 1.55
   const place = 2 * 215 * Math.tan((pas * Math.PI) / 360) - 16
-  const police = (nom) => Math.min(seg.length > 6 ? 34 : 42, place / (nom.length * 0.66)).toFixed(1)
+  const police = (nom) => serre ? Math.min(38, 215 / (nom.length * 0.66)).toFixed(1) : Math.min(seg.length > 6 ? 34 : 42, place / (nom.length * 0.66)).toFixed(1)
   return {
     cle: cleRoue,
     classe: 'roue',
@@ -506,8 +511,8 @@ function ecranRoue(cote) {
           .map((j, i) => {
             const a = i * pas
             return `<g class="${g.passes.includes(j.id) ? 'passe' : ''}"><path d="M0 0L${p(a - pas / 2, 480)}A480 480 0 0 1 ${p(a + pas / 2, 480)}z" fill="${couleur(j.avatar)}" stroke="#2B1036" stroke-width="8"/>
-            <g transform="rotate(${a}) translate(0 -345) scale(${ech}) translate(-60 -60)">${dessin(j.avatar)}</g>
-            <text transform="rotate(${a}) translate(0 -215)" text-anchor="middle" font-size="${police(j.nom)}">${esc(j.nom)}</text></g>`
+            <g transform="rotate(${a}) translate(0 ${serre ? -402 : -345}) scale(${ech}) translate(-60 -60)">${dessin(j.avatar)}</g>
+            <text transform="rotate(${a}) ${serre ? 'translate(0 -326) rotate(90) translate(0 12)' : 'translate(0 -215)'}" text-anchor="${serre ? 'start' : 'middle'}" font-size="${police(j.nom)}">${esc(j.nom)}</text></g>`
           })
           .join('')}</g>
         <circle r="92" fill="#fff" stroke="#2B1036" stroke-width="12"/>

@@ -5,7 +5,7 @@ import { SUSCEPTIBLES } from './susceptible.js'
 import { JAMAIS } from './jamais.js'
 import { AVATARS } from './avatars.js'
 
-export const MAX_JOUEURS = 8
+export const MAX_JOUEURS = 12
 export const MIN_JOUEURS = 2
 export const DUREES = [10, 20, 0]
 export const VERSION = 5
@@ -744,7 +744,7 @@ const TITRES_JJ = [
   { cle: 'sage', nom: 'Petit ange', d: (n) => `${n} fois innocent, paraît-il` },
   { cle: 'gage', nom: 'Aimant à gages', d: (n) => `${n} gage${n > 1 ? 's' : ''} au compteur` },
 ]
-const LOTS = ['Force tranquille', 'Agent infiltré', 'Mystère de la soirée', 'Survie assurée', 'Sagesse incarnée', 'Regard qui juge', 'Calme suspect', 'Joker humain']
+const LOTS = ['Force tranquille', 'Agent infiltré', 'Mystère de la soirée', 'Survie assurée', 'Sagesse incarnée', 'Regard qui juge', 'Calme suspect', 'Joker humain', 'Pilier de canapé', 'Légende discrète', 'Rire communicatif', 'Alibi en béton']
 
 export function titres(g) {
   const res = {}

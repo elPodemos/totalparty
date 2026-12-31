@@ -232,3 +232,41 @@
 .tele .vies svg { width: 1.9rem; margin-right: 0.4rem; }
 .tele .mot small { display: block; margin-top: 0.3rem; font: 700 2rem/1.2 'Grandstander Variable', sans-serif; }
 .tele .aveux .mot { bottom: 2.4rem; }
+
+/* Grande tablée : de 9 à 12 joueurs (le salon passe à 12 places dès le huitième) */
+.tele .places12 #monde { grid-gap: 0.8rem; }
+.tele .places12 #monde .perso { height: 11.2rem; font-size: 1.7rem; }
+.tele .places12 #monde .avatar { width: 8.4rem; }
+.tele .places12 .vide i { width: 7.4rem; height: 7.4rem; }
+.tele .tablee #urne { flex-wrap: wrap; }
+.tele .tablee #urne .perso { width: 14.4rem; font-size: 1.7rem; }
+.tele .tablee #urne .perso .avatar { width: 6.6rem; margin: 0 auto; }
+.tele .tablee #urne .perso b { margin-top: 0; }
+.tele .tablee #urne em { font-size: 1.4rem; }
+.tele .tablee .camps span { flex-wrap: wrap; }
+.tele .tablee .camps .avatar { width: 5.2rem; }
+.tele .tablee .jury div { width: 5.5rem; margin: 0 0.3rem; }
+.tele .tablee .supporters .avatar { width: 6.2rem; }
+.tele .tablee .aveu { width: 7.4rem; font-size: 1.3rem; }
+.tele .tablee .aveu .avatar { width: 5rem; margin: 0 auto; }
+.tele .tablee .colonne { margin: 0 0.25rem; }
+.tele .tablee .colonne .avatar { width: 5.2rem; }
+.tele .tablee .elue > .avatar { width: 6.2rem; }
+.tele .tablee .colonne b { font-size: 1.4rem; }
+.tele .tablee .electeurs { height: 8.4rem; }
+.tele .tablee .electeurs .avatar { width: 1.85rem; margin: 0.08rem; }
+.tele .tablee .troupe:not(.t2):not(.t1) .avatar { width: 6.8rem; margin: 0 0.4rem; }
+.tele .tablee .titres { width: 97rem; }
+.tele .tablee .titre { width: 15rem; }
+.tele .tablee .titre .avatar { width: 6.8rem; }
+.tele .tablee .titre strong { font-size: 1.8rem; }
+.tele .tablee .titre em { font-size: 1.4rem; }
+.tele .places12 .salle { top: 4rem; }
+.tele .places12 #monde .perso { height: 10.6rem; }
+.tele .places12 #monde .avatar { width: 8rem; }
+.tele .places12 #consigne { margin-top: 0.8rem; font-size: 2rem; }
+.tele .places12 #regles { margin-top: 0.4rem; }
+.tele .places12 #regles span { margin: 0.25rem; padding: 0.5rem 1.1rem 0.3rem; font-size: 1.35rem; }
+.tele .tablee .camps { margin-top: 2.4rem; }
+.tele .tablee .camps span { padding: 0 2rem; }
+.tele .tablee .sort { width: 10rem; margin-left: -5rem; bottom: 2rem; }

@@ -52,7 +52,7 @@ test('élision des prénoms', () => {
   assert.equal(remplit('Pendant que {j} rit', 'Élise'), "Pendant qu'Élise rit")
 })
 
-for (const n of [2, 3, 5, 8])
+for (const n of [2, 3, 5, 8, 12])
   test(`équité : à ${n}, chacun passe une fois par manche`, () => {
     const { g, fais, jusquaCarte } = partie(n)
     for (let m = 0; m < 6; m++) {
@@ -211,10 +211,10 @@ test('double appui ignoré, votes cachés aux téléphones', () => {
   assert.equal(JSON.stringify(etatPublic(g, ctx.enLigne)).includes('"non"'), false)
 })
 
-test('huit joueurs au maximum, avatars uniques', () => {
-  const { g } = partie(12)
-  assert.equal(g.joueurs.length, 8)
-  assert.equal(new Set(g.joueurs.map((j) => j.avatar)).size, 8)
+test('douze joueurs au maximum, avatars uniques', () => {
+  const { g } = partie(15)
+  assert.equal(g.joueurs.length, 12)
+  assert.equal(new Set(g.joueurs.map((j) => j.avatar)).size, 12)
 })
 
 function force(p, type) {
@@ -334,7 +334,7 @@ test('réglages : tout se coupe', () => {
 test('parties au hasard : jamais bloqué, toujours cohérent', () => {
   for (let graine = 1; graine <= 400; graine++) {
     const rnd = alea(graine * 31)
-    const p = partie(2 + (graine % 7), { graine, mode: graine % 3 ? 'tous' : 'un', reglages: { alcool: graine % 2 === 0, surprises: 2, jokers: graine % 4, niveau: graine % 3 } })
+    const p = partie(2 + (graine % 11), { graine, mode: graine % 3 ? 'tous' : 'un', reglages: { alcool: graine % 2 === 0, surprises: 2, jokers: graine % 4, niveau: graine % 3 } })
     const { g, ctx, fais } = p
     const auPif = (l) => l[Math.floor(rnd() * l.length)]
     let fige = 0
