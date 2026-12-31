@@ -23,7 +23,8 @@ Ouvre l'adresse `http://localhost:5173` sur le PC : c'est l'écran de la télé.
 
 ## Modifier le jeu
 
-- Questions, actions et gages : `src/contenu.js`
+- Questions, actions et gages : `src/contenu.js`, suite et duels : `src/contenu-suite.js`
+- Réglages de l'hôte et valeurs de départ : `REGLAGES` dans `src/engine.js`
 - Règles : `src/engine.js` (tests : `npm test`)
 - Personnages : `src/avatars.js`
 - Écrans : `src/tele.js` et `src/tel.js`

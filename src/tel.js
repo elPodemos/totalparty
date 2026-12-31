@@ -1,6 +1,6 @@
 import { ouvreTel } from './net/index.js'
-import { DUREES, EMOJIS, MAX_JOUEURS, MIN_JOUEURS, joueur, joueurDuTel, nettoieNom } from './engine.js'
-import { NIVEAUX, THEMES } from './contenu.js'
+import { DUREES, EMOJIS, MAX_JOUEURS, MIN_JOUEURS, choisisseur, joueur, joueurDuTel, nettoieNom, peutDoubler, peutRenvoyer, remplit } from './engine.js'
+import { JOKERS, NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { AVATARS, avatar } from './avatars.js'
 import { esc, garde, lis, resteAllume } from './outils.js'
 
@@ -15,6 +15,8 @@ let secours = false // l'hôte joue à la place de quelqu'un
 let ajout = false // fenêtre d'ajout d'un joueur
 let sur = '' // action en attente de confirmation
 let edite = false
+let plus = false // réglages avancés ouverts
+let vise = false // choix de la personne à qui renvoyer le défi
 let erreur = ''
 let dernierTour = ''
 let dernierEmoji = 0
@@ -71,10 +73,10 @@ function vibre(avant) {
   const cle = g.tour + g.phase
   if (cle === dernierTour) return
   dernierTour = cle
-  if (avant?.tour !== g.tour || avant?.phase !== g.phase) secours = false
+  if (avant?.tour !== g.tour || avant?.phase !== g.phase) secours = vise = false
   const moi = joueurDuTel(g, tel)
   if (!moi || !avant) return
-  const pourMoi = (g.phase === 'choix' && g.actif === moi.id) || (g.phase === 'vote' && g.vote.votants.includes(moi.id))
+  const pourMoi = (g.phase === 'choix' && choisisseur(g) === moi.id) || (g.phase === 'peine' && g.peine.qui === moi.id) || (g.phase === 'vote' && g.vote.votants.includes(moi.id))
   if (pourMoi) navigator.vibrate?.([80, 60, 120])
 }
 
@@ -129,7 +131,7 @@ function agit(a, v) {
       break
     case 'regler': {
       const [cle, val] = v.split(':')
-      envoie({ t: 'regler', cle, val: { niveau: +val, duree: +val, alcool: val === '1', anonyme: val === '1' }[cle] ?? val })
+      envoie({ t: 'regler', cle, val: ['niveau', 'duree', 'surprises', 'jokers'].includes(cle) ? +val : typeof g[cle] === 'boolean' ? val === '1' : val })
       return
     }
     case 'ouvreAjout':
@@ -155,6 +157,12 @@ function agit(a, v) {
     }
     case 'menu':
       menu = !menu
+      break
+    case 'plus':
+      plus = !plus
+      break
+    case 'viser':
+      vise = !vise
       break
     case 'secours':
       secours = !secours
@@ -280,9 +288,15 @@ function salonHote() {
     <button class="lien" data-a="editer">Changer mon pseudo ou mon personnage</button>
     <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', 'Votes et réactions')}</div>
     <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, n.desc)).join('')}</div>
-    <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('theme', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
+    <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('themes', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
     <h2>Durée</h2><div class="rang trois">${DUREES.map((d) => choix('duree', d, g.duree === d, d ? d + ' min' : 'Sans fin')).join('')}</div>
-    <h2>Options</h2>${bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}${g.mode === 'tous' ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}
+    <h2>Surprises</h2><div class="rang trois">${['Jamais', 'Parfois', 'Souvent'].map((n, i) => choix('surprises', i, g.surprises === i, n)).join('')}</div>
+    ${g.surprises ? `<p class="legende">Celles qui peuvent tomber sur la roue :</p><div class="themes">${SURPRISES.map((x) => choix('typesSurprise', x.id, g.typesSurprise.includes(x.id), x.nom)).join('')}</div>` : ''}
+    <h2>Jokers par joueur</h2><div class="rang quatre">${[0, 1, 2, 3].map((n) => choix('jokers', n, g.jokers === n, n || 'Aucun')).join('')}</div>
+    ${g.jokers ? `<div class="rang deux plus">${JOKERS.map((x) => choix('typesJoker', x.id, g.typesJoker.includes(x.id), x.nom, x.desc)).join('')}</div>` : ''}
+    <h2>Règles</h2>${bascule('alcool', g.alcool, 'Gorgées', 'On peut boire à la place du gage')}
+    ${plus ? `${bascule('skip', g.skip, 'Vote pour passer', 'Sinon : le défi ou un gage')}${bascule('chronos', g.chronos, 'Chronos', 'Certains défis sont minutés')}${g.mode === 'tous' ? bascule('anonyme', g.anonyme, 'Votes anonymes', 'La télé ne montre que le total') : ''}${bascule('reactions', g.reactions, 'Réactions emoji', 'Depuis les téléphones')}${bascule('sons', g.sons, 'Sons', 'Effets sonores de la télé')}${bascule('animations', g.animations, 'Personnages animés', 'À couper si la télé rame')}` : ''}
+    <button class="lien" data-a="plus">${plus ? 'Moins de réglages' : 'Plus de réglages'}</button>
     <div class="bas"><button class="btn jaune" data-a="demarrer" ${manque ? 'disabled' : ''}>${manque || 'Lancer la partie'}</button></div>`)
 }
 
@@ -299,9 +313,9 @@ function feuilleAjout() {
 }
 
 function feuilleMenu() {
-  const tourEnCours = g.actif && ['choix', 'carte', 'vote', 'gage'].includes(g.phase)
+  const tourEnCours = g.actif && ['choix', 'carte', 'vote', 'designer', 'peine', 'gage'].includes(g.phase)
   return `<div class="voile"><div class="feuille"><h2>Gérer la partie</h2>${listeJoueurs()}
-    ${tourEnCours ? bouton('absent', sur === 'absent' ? 'Sûr ? Appuie encore' : `Sauter le tour de ${nomDe(g.actif)}`) : ''}
+    ${tourEnCours ? bouton('absent', sur === 'absent' ? 'Sûr ? Appuie encore' : `Sauter le tour ${esc(remplit('de {j}', joueur(g, g.actif).nom))}`) : ''}
     ${g.phase !== 'recap' ? bouton('terminer', sur === 'terminer' ? 'Sûr ? Appuie encore' : 'Terminer et voir le récap', 'rouge') : ''}
     <div class="bas">${bouton('menu', 'Fermer', 'jaune')}</div></div></div>`
 }
@@ -318,9 +332,9 @@ function commande(id, moi) {
 function ecranJeu(moi) {
   const h = g.hote === moi.id
   return page(
-    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
+    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${moi.jokers && g.phase !== 'recap' ? `<span class="sac">${moi.jokers} joker${moi.jokers > 1 ? 's' : ''}</span>` : ''}${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
     <div class="corps">${h ? '' : hotePerdu()}${PHASES[g.phase](moi, h)}</div>
-    <footer>${EMOJIS.map((e) => `<button data-a="emoji" data-v="${e}" aria-label="Réagir ${e}">${e}</button>`).join('')}</footer>`,
+    ${!g.reactions ? '' : `<footer>${EMOJIS.map((e) => `<button data-a="emoji" data-v="${e}" aria-label="Réagir ${e}">${e}</button>`).join('')}</footer>`}`,
     'jeu',
   )
 }
@@ -330,34 +344,56 @@ function pour(id, moi, html, sinon) {
   const c = commande(id, moi)
   if (c === 'direct') return html
   if (c !== 'secours') return sinon
-  return `${sinon}<button class="lien" data-a="secours">${secours ? 'Laisser' : 'Jouer à la place de'} ${nomDe(id)}${secours ? ' jouer' : ''}</button>${secours ? html : ''}`
+  return `${sinon}<button class="lien" data-a="secours">${secours ? `Laisser ${nomDe(id)} jouer` : `Jouer à la place ${esc(remplit('de {j}', joueur(g, id).nom))}`}</button>${secours ? html : ''}`
 }
 
+const cibles = (action) =>
+  `<div class="cibles">${g.joueurs.filter((j) => j.id !== g.actif).map((j) => bouton(action, `${avatar(j.avatar)}${esc(j.nom)}`, '', j.id)).join('')}</div>`
 const regarde = (texte) => `<p class="info">${texte}</p>`
 const tonTour = (id, moi) => (id === moi.id ? 'À toi' : `À ${nomDe(id)}`)
 
 const PHASES = {
   roue: (moi) => pour(g.lanceur, moi, `<button class="lanceur" data-a="lancer"><span>Lancer<br>la roue</span></button>`, regarde(`${nomDe(g.lanceur)} va lancer la roue.`)),
+  surprise: () => regarde('Surprise ! Regarde la télé.'),
   spin: () => regarde('Regarde la télé, ça tourne…'),
   choix: (moi) =>
     pour(
-      g.actif, moi,
-      `<h1>${tonTour(g.actif, moi)} de choisir</h1><div class="duel">${bouton('choisir', 'Action', 'action', 'action')}${bouton('choisir', 'Vérité', 'verite', 'verite')}</div>`,
-      regarde(`${nomDe(g.actif)} choisit entre action et vérité.`),
+      choisisseur(g), moi,
+      `<h1>${choisisseur(g) !== g.actif ? `Choisis pour ${nomDe(g.actif)}` : `${tonTour(g.actif, moi)} de choisir`}</h1><div class="duel">${bouton('choisir', 'Action', 'action', 'action')}${bouton('choisir', 'Vérité', 'verite', 'verite')}</div>`,
+      regarde(`${nomDe(choisisseur(g))} choisit entre action et vérité.`),
     ),
   carte(moi) {
     const c = g.carte
-    const rappel = `<div class="rappel ${c.type}"><b>${c.type === 'action' ? 'Action' : 'Vérité'} pour ${nomDe(g.actif)}</b><p>${esc(c.texte)}</p></div>`
-    const fuite = c.sansSkip
-      ? `${bouton('gage', 'Prendre un gage', '', 'gage')}${g.alcool ? bouton('gage', `Boire ${g.niveau + 2} gorgées`, '', 'gorgees') : ''}`
-      : bouton('skip', 'Demander un skip')
-    const boutons = `${c.sec && !c.fin ? bouton('chrono', `Lancer le chrono (${c.sec} s)`, 'bleu') : ''}${bouton('fait', "C'est fait", 'jaune')}${fuite}`
-    // Le refus n'apparaît que chez la personne visée, ou chez l'hôte si elle n'a pas de téléphone.
-    const refus = c.cible && commande(c.cible, moi) === 'direct'
+    const qui = c.special === 'tous' ? 'tout le monde' : c.special === 'duel' ? '' : nomDe(g.actif) + (c.special === 'duo' ? ` et ${nomDe(c.cible)}` : '')
+    const titre = c.special === 'duel' ? `Duel : ${nomDe(g.actif)} contre ${nomDe(c.cible)}` : `${c.type === 'action' ? 'Action' : 'Vérité'} pour ${qui}`
+    const rappel = `<div class="rappel ${c.type}"><b>${titre}</b><p>${esc(c.texte)}</p></div>`
+    const chrono = c.sec && !c.fin ? bouton('chrono', `Lancer le chrono (${c.sec} s)`, 'bleu') : ''
+    const adverse = c.cible && commande(c.cible, moi) === 'direct'
+    const refus = adverse
       ? bouton('refuser', c.cible === moi.id && g.mode === 'tous' ? 'Je refuse, changez de défi' : `${nomDe(c.cible)} refuse, changer de défi`, 'refus')
       : ''
-    return rappel + pour(g.actif, moi, boutons, c.cible === moi.id ? regarde('Ce défi te concerne.') : '') + refus
+    if (c.special === 'duel') {
+      const gagne = [g.actif, c.cible].map((id) => bouton('gagnant', `${nomDe(id)} gagne`, 'jaune', id)).join('')
+      return rappel + (adverse && c.cible === moi.id ? gagne : pour(g.actif, moi, chrono + gagne, regarde('Aide le groupe à désigner qui gagne.'))) + refus
+    }
+    if (vise && peutRenvoyer(g))
+      return rappel + pour(g.actif, moi, `<h1>Tu l'envoies à qui ?</h1>${cibles('renvoyer')}${bouton('viser', 'Annuler')}`, '')
+    const boire = `Boire ${(g.niveau + 2) * (c.double ? 2 : 1)} gorgées`
+    const fuite = c.sansSkip
+      ? `${bouton('gage', c.double ? 'Prendre deux gages' : 'Prendre un gage', '', 'gage')}${g.alcool ? bouton('gage', boire, '', 'gorgees') : ''}`
+      : bouton('skip', 'Demander un skip')
+    const jokers = `${peutRenvoyer(g) ? bouton('viser', 'Joker : renvoyer le défi', 'joker') : ''}${peutDoubler(g) ? bouton('doubler', 'Joker : doubler la mise', 'joker') + '<p class="aide">Réussi, tu donnes un gage. Raté, tu en prends deux.</p>' : ''}`
+    // Le refus n'apparaît que chez la personne visée, ou chez l'hôte si elle n'a pas de téléphone.
+    return rappel + pour(g.actif, moi, chrono + bouton('fait', "C'est fait", 'jaune') + fuite + jokers, c.cible === moi.id ? regarde('Ce défi te concerne.') : '') + refus
   },
+  designer: (moi) =>
+    pour(g.actif, moi, `<h1>Défi réussi ! Tu donnes un gage à qui ?</h1>${cibles('designer')}`, regarde(`${nomDe(g.actif)} choisit qui prend un gage…`)),
+  peine: (moi) =>
+    pour(
+      g.peine.qui, moi,
+      `<h1>${g.peine.qui === moi.id ? 'Ton gage' : `Gage pour ${nomDe(g.peine.qui)}`}</h1>${bouton('peine', 'Prendre un gage', 'jaune', 'gage')}${bouton('peine', `Boire ${(g.niveau + 2) * g.peine.fois} gorgées`, '', 'gorgees')}`,
+      regarde(`${nomDe(g.peine.qui)} choisit : gage ou gorgées.`),
+    ),
   vote(moi, h) {
     const { votants, ont, main } = g.vote
     if (main)
@@ -372,8 +408,8 @@ const PHASES = {
   },
   verdict: () => regarde(g.verdict.ok ? 'Skip accepté.' : 'Skip refusé !'),
   gage(moi) {
-    const t = g.gage.type === 'gage' ? esc(g.gage.texte) : `${g.gage.n} gorgées`
-    return `<div class="rappel gage"><b>Gage pour ${nomDe(g.actif)}</b><p>${t}</p></div>` + pour(g.actif, moi, bouton('fait', "C'est fait", 'jaune'), '')
+    const t = g.gage.type === 'gage' ? g.gage.textes.map((x) => `<p>${esc(x)}</p>`).join('') : `<p>${g.gage.n} gorgées</p>`
+    return `<div class="rappel gage"><b>Gage pour ${nomDe(g.gage.qui)}</b>${t}</div>` + pour(g.gage.qui, moi, bouton('fini', "C'est fait", 'jaune'), '')
   },
   recap(moi, h) {
     const t = g.titres?.[moi.id]

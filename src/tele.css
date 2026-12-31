@@ -32,13 +32,13 @@
 .tele #monde { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 1.6rem; }
 .tele .perso { text-align: center; font-size: 1.9rem; }
 .tele .perso b { display: block; margin-top: 0.4rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tele #monde .perso { height: 15.2rem; }
+.tele #monde .perso { height: 14.4rem; }
 .tele #monde .avatar { width: 11rem; margin: 0 auto; animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); }
 .tele .vide i { display: block; width: 10rem; height: 10rem; margin: 0.6rem auto; border: 0.4rem dashed var(--encre); border-radius: 50%; opacity: 0.3; }
 @keyframes saute { 0% { transform: translateY(6rem) scale(0.2); } 100% { transform: none; } }
 .tele #consigne { margin-top: 1.4rem; font-size: 2.3rem; font-weight: 800; }
 .tele #regles { margin-top: 1rem; }
-.tele #regles span { display: inline-block; margin: 0.4rem; padding: 0.7rem 1.4rem 0.5rem; background: #fff; border: 0.3rem solid var(--encre); border-radius: 2rem; font-size: 1.6rem; }
+.tele #regles span { display: inline-block; margin: 0.4rem; padding: 0.7rem 1.4rem 0.5rem; background: #fff; border: 0.3rem solid var(--encre); border-radius: 2rem; font-size: 1.5rem; }
 .tele #regles span:first-child { background: var(--encre); color: #fff; }
 
 /* Roue */
@@ -82,7 +82,10 @@
 .tele .bulle .grand { font-size: 4.4rem; }
 .tele .bulle .moyen { font-size: 3.6rem; }
 .tele .bulle .petit { font-size: 3rem; }
-.tele .cible { position: absolute; right: 3rem; top: -4rem; width: 11rem; }
+.tele .cible { position: absolute; right: 2.4rem; top: -4.4rem; width: 11rem; }
+.tele .bulle.duel h2 { color: #7a35c9; }
+.tele .bulle h2 { padding-right: 9rem; }
+.tele .bulle .double + .double { margin-top: 1.2rem; padding-top: 1.2rem; border-top: 0.3rem dashed var(--encre); }
 .tele .pied { display: flex; align-items: center; margin-top: 1.4rem; }
 .tele #chrono { display: flex; align-items: center; flex: none; font-size: 2.2rem; }
 .tele #chrono:empty { display: none; }
@@ -91,7 +94,6 @@
 .tele #note { position: absolute; bottom: 4rem; left: 12rem; width: 72rem; text-align: center; font-size: 2.5rem; font-weight: 800; }
 .tele .carte #note { position: static; width: auto; flex: 1; font-size: 2.2rem; line-height: 1.2; text-align: left; color: #c42617; }
 .tele .carte #note:empty { display: none; }
-.tele .gage .heros .avatar { animation: tremble 0.25s linear infinite; }
 @keyframes tremble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 
 /* Vote */
@@ -127,13 +129,37 @@
 .tele .n4 .titre { padding: 0.6rem; }
 .tele .n2 .avatar, .tele .n3 .avatar { width: 16rem; }
 
+/* Surprises et humeurs */
+.tele .surprise { text-align: center; }
+.tele .annonce { margin-top: 6.4rem; font-size: 3rem; font-weight: 800; }
+.tele .surprise .tampon { margin-top: 1rem; color: #7a35c9; font-size: 7.6rem; }
+.tele .troupe { display: flex; justify-content: center; align-items: flex-end; height: 18rem; margin: 2.4rem 0 1.4rem; }
+.tele .troupe .avatar { width: 10rem; margin: 0 0.6rem; }
+.tele .t1 .avatar, .tele .t2 .avatar { width: 17rem; margin: 0 2rem; }
+.tele .surprise h1 { width: 74rem; margin: 0 auto; font-size: 3.2rem; }
+.tele .foule { display: flex; flex-wrap: wrap; justify-content: center; }
+.tele .foule .avatar { width: 7.6rem; margin: 0.2rem; }
+.tele .sort { position: absolute; bottom: 3rem; left: 50%; width: 14rem; margin-left: -7rem; }
+.tele .petit.avatar { width: 13rem; margin: -6rem 0 1.4rem; }
+.tele .ecran .avatar.danse, .tele #reactions .danse { animation: danse 0.7s ease-in-out infinite; transform-origin: 50% 100%; }
+.tele .ecran .avatar.tremble { animation: tremble 0.25s linear infinite; }
+@keyframes danse { 0%, 100% { transform: rotate(-9deg); } 25%, 75% { transform: translateY(-9%) scale(0.96, 1.05); } 50% { transform: rotate(9deg); } }
+.tele .h-rire .oeil, .tele .h-pleure .oeil, .tele .h-choc .oeil, .tele .h-amour .oeil { display: none; }
+.tele .larme { animation: larme 1.1s ease-in infinite; }
+@keyframes larme { 0% { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
+.tele .coeur { transform-box: fill-box; transform-origin: center; animation: coeur 0.6s ease-in-out infinite alternate; }
+@keyframes coeur { 100% { transform: scale(1.25); } }
+.tele #monde .avatar .oeil { transform-box: fill-box; }
+.tele.fige .avatar, .tele.fige .avatar * { animation: none !important; }
+
 /* Réactions */
 .tele #reactions div { position: absolute; bottom: 0; width: 9rem; animation: monte 2.6s ease-out forwards; }
 .tele #reactions i { font-style: normal; font-size: 6.4rem; line-height: 1; }
-.tele #reactions .avatar { width: 4rem; margin-top: -1.6rem; }
+.tele #reactions .avatar { width: 6rem; margin-top: -1.6rem; }
 @keyframes monte { 0% { transform: translateY(100%) scale(0.4); } 25% { transform: translateY(-14rem) scale(1.15); } 80% { opacity: 1; } 100% { transform: translateY(-32rem) rotate(10deg); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tele *, .tele *::before { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
   .tele #reactions div { animation-duration: 2.6s !important; }
 }
+.tele .bulle h2.tous, .tele .bulle h2.duo { font-size: 3.4rem; }

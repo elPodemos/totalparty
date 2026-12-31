@@ -1,4 +1,8 @@
-// Tout le contenu du jeu. {j} = un autre joueur tiré au hasard. "|30" = chrono de 30 secondes.
+import { SUITE } from './contenu-suite.js'
+
+export { DUELS } from './contenu-suite.js'
+
+// Tout le contenu du jeu (la suite des cartes et les duels sont dans contenu-suite.js). {j} = un autre joueur tiré au hasard. "|30" = chrono de 30 secondes.
 // Pour ajouter une carte : une ligne de plus dans v (vérités) ou a (actions).
 export const NIVEAUX = [
   { nom: 'Soft', desc: 'Drôle et sans danger' },
@@ -16,7 +20,20 @@ export const THEMES = [
   { id: 'secrets', nom: 'Secrets' },
 ]
 
-export const CONTENU = {
+export const SURPRISES = [
+  { id: 'tous', nom: 'Tout le monde', desc: 'Tout le monde fait le défi !' },
+  { id: 'duel', nom: 'Duel', desc: 'Qui perd prend un gage.' },
+  { id: 'duo', nom: 'En duo', desc: 'Vous le faites à deux.' },
+  { id: 'inverse', nom: 'Choix volé', desc: 'Quelqu’un choisit à ta place.' },
+  { id: 'cadeau', nom: 'Joker offert', desc: 'Un joker de plus pour toi.' },
+]
+
+export const JOKERS = [
+  { id: 'renvoi', nom: 'Renvoyer', desc: 'Donner son défi à quelqu’un' },
+  { id: 'double', nom: 'Doubler la mise', desc: 'Réussi : tu donnes un gage. Raté : tu en prends deux' },
+]
+
+const PREMIER = {
   amour: [
     {
       v: [
@@ -494,6 +511,13 @@ export const CONTENU = {
     },
   ],
 }
+
+export const CONTENU = Object.fromEntries(
+  THEMES.map(({ id }) => [
+    id,
+    PREMIER[id].map((n, i) => ({ v: [...n.v, ...SUITE[id][i].v], a: [...n.a, ...SUITE[id][i].a] })),
+  ]),
+)
 
 export const GAGES = [
   'Parle à la troisième personne jusqu\'à ton prochain tour.',

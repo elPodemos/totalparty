@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nouvellePartie, applique, etatPublic, remplit, cartes, joueur, tempsEcoule } from '../src/engine.js'
-import { CONTENU, THEMES, GAGES } from '../src/contenu.js'
+import { CONTENU, DUELS, THEMES, GAGES } from '../src/contenu.js'
 import { AVATARS } from '../src/avatars.js'
 
 function alea(graine) {
   return () => ((graine = (graine * 16807) % 2147483647) - 1) / 2147483646
 }
 function partie(n, { mode = 'tous', graine = 7, reglages = {} } = {}) {
-  const g = nouvellePartie('TEST')
+  const g = nouvellePartie('TEST', { surprises: 0 })
   const ctx = { now: 0, rand: alea(graine), vus: new Set(), enLigne: new Set() }
   const fais = (m) => applique(g, m, ctx)
   for (let i = 0; i < n; i++) {
@@ -28,19 +28,20 @@ function partie(n, { mode = 'tous', graine = 7, reglages = {} } = {}) {
   return { g, ctx, fais, jusquaCarte }
 }
 
-test('contenu : 8 cartes partout, aucun doublon, balises valides', () => {
+test('contenu : 16 cartes partout, aucun doublon, balises valides', () => {
   const tout = []
   for (const t of THEMES)
     for (const n of [0, 1, 2])
       for (const k of ['v', 'a']) {
-        assert.equal(CONTENU[t.id][n][k].length, 8, `${t.id} ${n} ${k}`)
+        assert.equal(CONTENU[t.id][n][k].length, 16, `${t.id} ${n} ${k}`)
         tout.push(...CONTENU[t.id][n][k])
       }
-  assert.equal(new Set(tout).size, 336)
+  assert.equal(new Set(tout).size, 672)
   for (const c of tout) {
     assert.match(c, /^[^|]+(\|\d+)?$/)
     assert.ok(!/[{}]/.test(c.replaceAll('{j}', '')), c)
   }
+  for (const n of DUELS) assert.equal(n.length, 8) || n.forEach((d) => assert.ok(d.includes('{j}'), d))
   assert.equal(GAGES.length, 30)
   assert.equal(new Set(AVATARS.map((a) => a.id)).size, 20)
 })
@@ -68,12 +69,12 @@ for (const n of [2, 3, 5, 8])
 test('aucune répétition avant épuisement du paquet', () => {
   const { fais, g, jusquaCarte } = partie(4, { reglages: { duree: 0 } })
   const ids = []
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 112; i++) {
     jusquaCarte('verite')
     ids.push(g.carte.id)
     fais({ t: 'fait', tel: 't0' })
   }
-  assert.equal(new Set(ids).size, 56)
+  assert.equal(new Set(ids).size, 112)
   jusquaCarte('verite') // le paquet se remélange sans planter
   assert.ok(g.carte.texte)
 })
@@ -110,7 +111,7 @@ test('vote : égalité = skip accepté, majorité contre = refusé puis gage', (
   assert.equal(g.phase, 'carte', 'pas de second skip')
   fais({ t: 'gage', tel: 't0', val: 'gorgees' })
   assert.equal(g.gage.type, 'gage', 'gorgées impossibles sans option alcool')
-  fais({ t: 'fait', tel: 't0' })
+  fais({ t: 'fini', tel: 't0' })
   assert.equal(g.phase, 'roue')
 })
 
@@ -122,7 +123,7 @@ test('un seul téléphone : vote à main levée', () => {
   fais({ t: 'clore', tel: 't0', val: 'non' })
   fais({ t: '_suite' })
   fais({ t: 'gage', tel: 't0', val: 'gorgees' })
-  assert.deepEqual(g.gage, { type: 'gorgees', n: 2 })
+  assert.deepEqual(g.gage, { type: 'gorgees', qui: g.actif, n: 2 })
 })
 
 test('droits : un invité ne joue pas à la place des autres', () => {
@@ -214,4 +215,151 @@ test('huit joueurs au maximum, avatars uniques', () => {
   const { g } = partie(12)
   assert.equal(g.joueurs.length, 8)
   assert.equal(new Set(g.joueurs.map((j) => j.avatar)).size, 8)
+})
+
+function force(p, type) {
+  Object.assign(p.g, { surprises: 2, typesSurprise: [type] })
+  for (let i = 0; i < 200; i++) {
+    p.fais({ t: 'lancer', tel: 't0' })
+    p.fais({ t: '_arrete' })
+    if (p.g.phase === 'surprise') return p.g.surprise
+    p.fais({ t: 'choisir', tel: 't0', val: 'verite' })
+    p.fais({ t: 'fait', tel: 't0' })
+  }
+  assert.fail('pas de surprise')
+}
+
+test('surprise duel : le perdant prend le gage', () => {
+  const p = partie(4)
+  const { autre } = force(p, 'duel')
+  p.fais({ t: '_revele' })
+  assert.equal(p.g.carte.type, 'duel')
+  assert.equal(p.g.carte.cible, autre)
+  p.fais({ t: 'fait', tel: 't0' })
+  p.fais({ t: 'skip', tel: 't0' })
+  assert.equal(p.g.phase, 'carte')
+  const a = p.g.actif
+  p.fais({ t: 'gagnant', tel: 't0', val: a })
+  assert.equal(p.g.gage.qui, autre)
+  p.fais({ t: 'fini', tel: joueur(p.g, autre).tel })
+  assert.equal(p.g.phase, 'roue')
+  assert.equal(p.g.dernier, a)
+})
+
+test('surprises : tous, duo, choix volé, joker offert', () => {
+  let p = partie(4)
+  force(p, 'tous'); p.fais({ t: '_revele' })
+  const avant = p.g.joueurs.map((j) => j.stats.action)
+  p.fais({ t: 'choisir', tel: 't0', val: 'action' })
+  assert.equal(p.g.carte.cible, null)
+  p.fais({ t: 'fait', tel: 't0' })
+  assert.deepEqual(p.g.joueurs.map((j) => j.stats.action), avant.map((n) => n + 1))
+  p = partie(4)
+  const duo = force(p, 'duo'); p.fais({ t: '_revele' }); p.fais({ t: 'choisir', tel: 't0', val: 'action' })
+  assert.equal(p.g.carte.cible, duo.autre)
+  assert.ok(!p.g.carte.brut.includes('{j}'))
+  p = partie(4)
+  let inv
+  do { p = partie(4, { graine: Math.floor(Math.random() * 1e6) + 1 }); inv = force(p, 'inverse') } while (p.g.actif === p.g.hote || inv.autre === p.g.hote)
+  p.fais({ t: '_revele' })
+  p.fais({ t: 'choisir', tel: joueur(p.g, p.g.actif).tel, val: 'action' })
+  assert.equal(p.g.phase, 'choix', 'le joueur ne choisit pas lui-même')
+  p.fais({ t: 'choisir', tel: joueur(p.g, inv.autre).tel, val: 'action' })
+  assert.equal(p.g.phase, 'carte')
+  p = partie(3)
+  force(p, 'cadeau')
+  assert.equal(joueur(p.g, p.g.actif).jokers, 2)
+})
+
+test('surprise à plusieurs avec un seul thème sans carte adaptée', () => {
+  for (const t of THEMES) {
+    const p = partie(3, { reglages: { niveau: 2 } })
+    p.g.themes = [t.id]
+    force(p, 'tous'); p.fais({ t: '_revele' }); p.fais({ t: 'choisir', tel: 't0', val: 'action' })
+    assert.ok(!p.g.carte.brut.includes('{j}'))
+  }
+})
+
+test('joker renvoi : le défi change de mains, le tour reste au premier', () => {
+  for (let graine = 1; graine < 80; graine++) {
+    const { g, fais, jusquaCarte } = partie(3, { graine })
+    jusquaCarte()
+    const a = g.actif
+    const b = g.carte.cible ?? g.joueurs.find((j) => j.id !== a).id
+    fais({ t: 'renvoyer', tel: 't0', val: b })
+    assert.equal(g.actif, b)
+    assert.notEqual(g.carte.cible, b)
+    assert.ok(!g.carte.texte.includes('{j}'))
+    assert.equal(joueur(g, a).jokers, 0)
+    if (graine % 2) fais({ t: 'renvoyer', tel: 't0', val: a }) // renvoi à l'envoyeur
+    fais({ t: 'fait', tel: 't0' })
+    assert.deepEqual(g.passes, [a])
+    assert.equal(joueur(g, graine % 2 ? a : b).stats.action, 1)
+  }
+})
+
+test('joker double : réussi on désigne, raté deux gages', () => {
+  let p = partie(3)
+  p.jusquaCarte()
+  p.fais({ t: 'doubler', tel: 't0' })
+  p.fais({ t: 'skip', tel: 't0' })
+  assert.equal(p.g.phase, 'carte')
+  p.fais({ t: 'fait', tel: 't0' })
+  assert.equal(p.g.phase, 'designer')
+  const v = p.g.joueurs.find((j) => j.id !== p.g.actif).id
+  p.fais({ t: 'designer', tel: 't0', val: v })
+  assert.equal(p.g.gage.qui, v)
+  p = partie(3)
+  p.jusquaCarte()
+  p.fais({ t: 'doubler', tel: 't0' })
+  p.fais({ t: 'gage', tel: 't0', val: 'gage' })
+  assert.equal(new Set(p.g.gage.textes).size, 2)
+})
+
+test('réglages : tout se coupe', () => {
+  const { g, fais, jusquaCarte } = partie(3, { reglages: { jokers: 0, skip: false, chronos: false, reactions: false } })
+  for (let i = 0; i < 30; i++) {
+    jusquaCarte()
+    assert.equal(g.carte.sec, 0)
+    fais({ t: 'doubler', tel: 't0' })
+    fais({ t: 'renvoyer', tel: 't0', val: g.joueurs.find((j) => j.id !== g.actif).id })
+    fais({ t: 'skip', tel: 't0' })
+    assert.equal(g.phase, 'carte')
+    assert.equal(g.carte.double, false)
+    fais({ t: 'fait', tel: 't0' })
+  }
+  assert.equal(fais({ t: 'reaction', tel: 't0', val: '😂' }).length, 0)
+})
+
+test('parties au hasard : jamais bloqué, toujours cohérent', () => {
+  for (let graine = 1; graine <= 400; graine++) {
+    const rnd = alea(graine * 31)
+    const p = partie(2 + (graine % 7), { graine, mode: graine % 3 ? 'tous' : 'un', reglages: { alcool: graine % 2 === 0, surprises: 2, jokers: graine % 4, niveau: graine % 3 } })
+    const { g, ctx, fais } = p
+    const auPif = (l) => l[Math.floor(rnd() * l.length)]
+    let fige = 0
+    for (let k = 0; k < 150 && g.phase !== 'recap'; k++) {
+      ctx.now += 5000
+      const id = auPif(g.joueurs).id
+      const avant = JSON.stringify(g)
+      if (rnd() < 0.02) fais({ t: 'retirer', tel: 't0', id })
+      const coups = {
+        roue: ['lancer'], spin: ['_arrete'], surprise: ['_revele'], choix: ['choisir'], verdict: ['_suite'], designer: ['designer'],
+        carte: ['fait', 'fait', 'skip', 'gage', 'renvoyer', 'doubler', 'gagnant', 'refuser', 'chrono'],
+        vote: ['voter', 'voter', 'clore'], peine: ['peine'], gage: ['fini'],
+      }[g.phase]
+      if (coups) {
+        const t = auPif(coups)
+        const val = t === 'choisir' ? auPif(['action', 'verite']) : ['voter', 'clore'].includes(t) ? auPif(['oui', 'non']) : ['gage', 'peine'].includes(t) ? auPif(['gage', 'gorgees']) : id
+        fais({ t, tel: t === 'voter' ? joueur(g, id)?.tel ?? 't0' : 't0', val })
+      }
+      fige = JSON.stringify(g) === avant ? fige + 1 : 0
+      assert.ok(fige < 60, `bloqué en ${g.phase}, graine ${graine}`)
+      for (const x of [g.actif, g.carte?.cible, g.gage?.qui, g.peine?.qui, g.surprise?.autre])
+        if (x) assert.ok(joueur(g, x), `fantôme en ${g.phase}, graine ${graine}`)
+      if (['choix', 'carte', 'vote', 'verdict', 'designer'].includes(g.phase)) assert.ok(g.actif)
+      if (g.carte && ['carte', 'vote'].includes(g.phase)) assert.notEqual(g.carte.cible, g.actif)
+      assert.ok(JSON.stringify(etatPublic(g, ctx.enLigne)).length < 20000)
+    }
+  }
 })

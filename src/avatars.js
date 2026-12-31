@@ -30,7 +30,7 @@ export const AVATARS = [
   { id: 'avocat', nom: 'Maître Avo', c: '#6BA539', d: f('M60 10q18 0 24 28 16 18 16 36 0 36-40 36T20 74q0-18 16-36 6-28 24-28z', '#4D8B31') + f('M60 22q11 0 16 24 12 14 12 28 0 24-28 24T32 74q0-14 12-28 5-24 16-24z', '#E4F2A2') + yeux(48, 10, 8) + r(60, 78, 16, 15, '#9C5B2E') + sourire(60, 6) },
   { id: 'poulpe', nom: 'Poulpy', c: '#FF7A5C', d: f('M22 60q0-46 38-46t38 46v18q14 6 10 20-8 8-16-4-4 18-14 12-6-4-8-12-2 14-10 14t-10-14q-2 8-8 12-10 6-14-12-8 12-16 4-4-14 10-20z', '#FF7A5C') + yeux(50, 15, 11) + r(60, 72, 6, 6, K) + joues(66, 28, '#FFC1AE') },
   { id: 'poulet', nom: 'Cocotte', c: '#FFFFFF', d: f('M44 24q-6-16 6-16 4 0 6 6 2-10 10-8 6 2 4 10 10-2 6 10z', '#E63946') + f('M20 72q0-52 40-52t40 52-40 38-40-38z', '#fff') + yeux(54, 15, 8) + f('M46 66h28L60 82z', '#FFB000') + f('M56 82q-4 14 4 14t4-14z', '#E63946') },
-  { id: 'alien', nom: 'Zorg', c: '#B6E43A', d: f('M40 24L30 8M80 24l10-16', 'none') + r(29, 8, 5, 5, '#FF6FB5') + r(91, 8, 5, 5, '#FF6FB5') + f('M14 54q0-34 46-34t46 34-46 56q-46-22-46-56z', '#B6E43A') + '<g class="oeil" fill="#2B1036"><ellipse cx="40" cy="58" rx="12" ry="16" transform="rotate(-24 40 58)"/><ellipse cx="80" cy="58" rx="12" ry="16" transform="rotate(24 80 58)"/></g><g fill="#fff" stroke="none"><circle cx="43" cy="51" r="4"/><circle cx="83" cy="51" r="4"/></g>' + sourire(86, 8) },
+  { id: 'alien', nom: 'Zorg', c: '#B6E43A', d: f('M40 24L30 8M80 24l10-16', 'none') + r(29, 8, 5, 5, '#FF6FB5') + r(91, 8, 5, 5, '#FF6FB5') + f('M14 54q0-34 46-34t46 34-46 56q-46-22-46-56z', '#B6E43A') + '<g class="oeil"><g fill="#2B1036"><ellipse cx="40" cy="58" rx="12" ry="16" transform="rotate(-24 40 58)"/><ellipse cx="80" cy="58" rx="12" ry="16" transform="rotate(24 80 58)"/></g><g fill="#fff" stroke="none"><circle cx="43" cy="51" r="4"/><circle cx="83" cy="51" r="4"/></g></g>' + sourire(86, 8) },
   { id: 'citron', nom: 'Citron', c: '#FFE94A', d: f('M8 64q10-4 14-14 10-26 38-26t38 26q4 10 14 14-10 4-14 14-10 26-38 26T22 78Q18 68 8 64z', '#FFE94A') + f('M60 24q4-18 24-14-2 16-24 14z', '#4CC552') + f('M28 50h64q0 20-15 20-12 0-14-13h-6q-2 13-14 13-15 0-15-20z', K) + '<path d="M36 56l6 6M68 56l6 6" stroke="#fff" stroke-width="3" fill="none"/>' + sourire(82, 11) },
   { id: 'panda', nom: 'Bambou', c: '#8AA0B8', d: r(28, 30, 14, 14, K) + r(92, 30, 14, 14, K) + r(60, 66, 44, 40, '#fff') + '<g fill="#2B1036" stroke="none"><ellipse cx="42" cy="60" rx="13" ry="16" transform="rotate(20 42 60)"/><ellipse cx="78" cy="60" rx="13" ry="16" transform="rotate(-20 78 60)"/></g>' + yeux(58, 17, 7) + r(60, 76, 6, 4, K) + sourire(84, 9) },
   { id: 'oeuf', nom: 'Au Plat', c: '#FFF3D6', d: f('M22 40q12-26 36-20 22-14 36 8 20 12 12 36 6 28-22 34-20 18-40 4-30 4-30-26-14-20 8-36z', '#fff') + r(60, 62, 28, 27, '#FFC42E') + points(57, 10, 5) + rire(66, 9) },
@@ -40,5 +40,37 @@ const PAR_ID = Object.fromEntries(AVATARS.map((a) => [a.id, a]))
 export const couleur = (id) => PAR_ID[id]?.c ?? '#fff'
 export const dessin = (id) =>
   `<g stroke="${K}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${PAR_ID[id]?.d ?? ''}</g>`
-export const avatar = (id, classe = '') =>
-  `<svg class="avatar ${classe}" viewBox="-2 -4 124 122" aria-hidden="true">${dessin(id)}</svg>`
+
+// Position des yeux [x gauche, x droit, y], pour poser les expressions dessus.
+const YEUX = {
+  boule: [47, 73, 58], croco: [42, 78, 32], cyclope: [60, 60, 54], fantome: [47, 73, 52], cactus: [49, 71, 50],
+  pizza: [49, 71, 66], donut: [45, 75, 52], robot: [46, 74, 53], chat: [43, 77, 60], lapin: [45, 75, 68],
+  diable: [46, 74, 60], licorne: [43, 77, 60], champi: [49, 71, 82], avocat: [50, 70, 48], poulpe: [45, 75, 50],
+  poulet: [45, 75, 54], alien: [40, 80, 58], citron: [41, 79, 56], panda: [43, 77, 58], oeuf: [50, 70, 57],
+}
+const CLAIR = { robot: '#7CFFCB', panda: '#fff', citron: '#fff' } // traits clairs sur fond sombre
+
+// humeur : rire | pleure | choc | amour | stress
+function expression(id, humeur) {
+  const [g, d, y] = YEUX[id]
+  const deux = (f) => (g === d ? f(g) : f(g) + f(d))
+  const trait = CLAIR[id] ?? K
+  const t = `fill="none" stroke="${trait}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`
+  const larme = (x, i) => `<path class="larme" style="animation-delay:${i * 0.35}s" d="M${x} ${y + 8}q-7 10 0 14 7-4 0-14z" fill="#5CC8FF" stroke="${K}" stroke-width="3"/>`
+  switch (humeur) {
+    case 'rire':
+      return deux((x) => `<path d="M${x - 8} ${y + 4}q8-13 16 0" ${t}/>`)
+    case 'pleure':
+      return deux((x) => `<path d="M${x - 8} ${y - 2}q8 10 16 0" ${t}/>`) + larme(g, 0) + larme(d, 1)
+    case 'choc':
+      return deux((x) => `<circle cx="${x}" cy="${y}" r="12" fill="#fff" stroke="${K}" stroke-width="4"/><circle cx="${x}" cy="${y}" r="3" fill="${K}"/>`)
+    case 'amour':
+      return deux((x) => `<path class="coeur" d="M${x} ${y + 11}l-10-11a6 6 0 0 1 10-7 6 6 0 0 1 10 7z" fill="#FF3B6B" stroke="${K}" stroke-width="3.5" stroke-linejoin="round"/>`)
+    case 'stress':
+      return `<path class="larme" d="M104 26q-8 12 0 17 8-5 0-17z" fill="#5CC8FF" stroke="${K}" stroke-width="3"/>`
+  }
+  return ''
+}
+
+export const avatar = (id, classe = '', humeur = '') =>
+  `<svg class="avatar ${classe} ${humeur && 'h-' + humeur}" viewBox="-2 -4 124 122" aria-hidden="true">${dessin(id)}${humeur && YEUX[id] ? expression(id, humeur) : ''}</svg>`

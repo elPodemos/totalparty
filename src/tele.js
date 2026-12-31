@@ -1,9 +1,9 @@
 import qrcode from 'qrcode-generator'
 import { ouvreTele, adresse } from './net/index.js'
-import { applique, etatPublic, joueur, nouvellePartie, tempsEcoule, MAX_JOUEURS } from './engine.js'
-import { NIVEAUX, THEMES } from './contenu.js'
+import { applique, choisisseur, etatPublic, joueur, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, VERSION } from './engine.js'
+import { NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { avatar, couleur, dessin } from './avatars.js'
-import { debloque, sonActif, sons } from './son.js'
+import { coupe, debloque, sonActif, sons } from './son.js'
 import { esc, garde, lis, resteAllume } from './outils.js'
 
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
@@ -23,6 +23,7 @@ let minuterie = { cle: '', id: 0 }
 
 const $ = (s) => document.querySelector(s)
 const nomDe = (id) => esc(joueur(g, id)?.nom)
+const deNom = (id) => esc(remplit('de {j}', joueur(g, id).nom)) // de Tom, d'Ana
 const s = (n) => (n > 1 ? 's' : '')
 
 export async function lanceTele(racine) {
@@ -65,7 +66,7 @@ export async function lanceTele(racine) {
   try {
     url = await adresse()
     const vieux = lis('tp-partie')
-    if (vieux && Date.now() - vieux.quand < 6 * 3600e3) {
+    if (vieux?.g.v === VERSION && Date.now() - vieux.quand < 6 * 3600e3) {
       g = vieux.g
       if (g.phase === 'spin') g.phase = 'choix'
       await ouvre(false)
@@ -95,7 +96,7 @@ async function ouvre(neuf) {
 
 async function cree() {
   for (let essai = 0; ; essai++) {
-    g = nouvellePartie(Array.from({ length: 4 }, () => LETTRES[Math.floor(Math.random() * LETTRES.length)]).join(''))
+    g = nouvellePartie(Array.from({ length: 4 }, () => LETTRES[Math.floor(Math.random() * LETTRES.length)]).join(''), lis('tp-reglages'))
     try {
       return await ouvre(true)
     } catch (e) {
@@ -117,7 +118,8 @@ async function nouveauSalon() {
 function joue(m) {
   const ev = applique(g, m, { now: Date.now(), rand: Math.random, vus, enLigne })
   if (m.t !== 'reaction') publie()
-  if (['choisir', 'refuser', 'gage'].includes(m.t)) garde('tp-vus', [...vus])
+  if (['choisir', 'refuser', 'gage', 'peine', 'gagnant', 'designer'].includes(m.t)) garde('tp-vus', [...vus])
+  if (m.t === 'demarrer') garde('tp-reglages', reglagesDe(g)) // repris au prochain salon
   ev.forEach(anime)
 }
 
@@ -133,6 +135,7 @@ function programme() {
   let delai = 0
   let t = ''
   if (g.phase === 'spin') [t, delai] = ['_arrete', DUREE_SPIN + 1700]
+  if (g.phase === 'surprise') [t, delai] = ['_revele', 5200]
   if (g.phase === 'verdict') [t, delai] = ['_suite', 4200]
   if (g.phase === 'carte' && g.carte.fin && !g.carte.sonne) [t, delai] = ['_sonne', Math.max(0, g.carte.fin - Date.now())]
   const cle = t && t + g.tour + (g.carte?.id ?? '')
@@ -153,6 +156,8 @@ function pose(sel, html) {
 
 function affiche() {
   document.body.dataset.niveau = g.niveau
+  document.body.classList.toggle('fige', !g.animations)
+  coupe(!g.sons)
   const e = ECRANS[g.phase]()
   if (e.cle !== cleEcran) {
     cleEcran = e.cle
@@ -187,22 +192,47 @@ function qr() {
 }
 
 const taille = (t) => (t.length < 60 ? 'grand' : t.length < 110 ? 'moyen' : 'petit')
-const TYPE = { action: 'Action', verite: 'Vérité' }
+const TYPE = { action: 'Action', verite: 'Vérité', duel: 'Duel' }
+const SPECIAL = { tous: ' pour tout le monde', duo: ' en duo' }
+
+function noms() {
+  if (g.carte.special === 'tous') return 'Tout le monde'
+  return g.carte.special ? `${nomDe(g.actif)} ${g.carte.special === 'duel' ? 'contre' : 'et'} ${nomDe(g.carte.cible)}` : nomDe(g.actif)
+}
+
+function note() {
+  const c = g.carte
+  const fuite = g.alcool ? 'prends un gage, ou bois' : 'prends un gage'
+  if (c.special === 'duel') return 'Le groupe désigne qui gagne. Qui perd prend un gage.'
+  if (c.double) return 'Mise doublée ! Réussi : tu donnes un gage. Raté : tu en prends deux.'
+  if (c.refuse) return `Skip refusé ! Fais-le, ${fuite}.`
+  return c.de ? `Cadeau ${joueur(g, c.de) ? deNom(c.de) : ''} !` : ''
+}
+
+// L'expression du personnage suit ce qui lui arrive.
+function humeur() {
+  const c = g.carte
+  if (c.double || (c.fin && !c.sonne)) return 'stress'
+  if (c.refuse) return 'pleure'
+  if (c.de) return 'choc'
+  if (c.theme === 'amour') return 'amour'
+  return c.type === 'verite' ? 'stress' : ''
+}
 
 function bulle() {
   const c = g.carte
   return `<div class="bulle ${c.type}">
-    <h2>${TYPE[c.type]}</h2>
+    <h2 class="${c.special ?? ''}">${TYPE[c.type]}${SPECIAL[c.special] ?? ''}</h2>
     <p class="${taille(c.texte)}">${esc(c.texte)}</p>
-    ${c.cible ? `<div class="cible">${avatar(joueur(g, c.cible).avatar)}</div>` : ''}
+    ${c.cible ? `<div class="cible">${avatar(joueur(g, c.cible).avatar, '', c.theme === 'amour' ? 'amour' : 'choc')}</div>` : ''}
     <div class="pied"><div id="chrono"></div><p id="note"></p></div>
   </div>`
 }
 
 const ECRANS = {
   lobby() {
-    const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ') || 'Aucun thème choisi'
-    const regles = [NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', g.alcool ? 'Avec gorgées' : '']
+    const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
+    const regles = [NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', g.surprises ? 'Surprises' : '', g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',
@@ -231,27 +261,40 @@ const ECRANS = {
   },
   roue() {
     cleRoue = 'roue' + g.debut + g.manche + g.passes.join() + g.joueurs.map((j) => j.id + j.avatar + j.nom).join()
-    return ecranRoue(`<p>${g.tour === 1 || !g.dernier ? 'Tout le monde est prêt ?' : 'Au suivant !'}</p><h1>À ${nomDe(g.lanceur)} de lancer la roue</h1>`)
+    const dernier = joueur(g, g.dernier)
+    return ecranRoue(`${dernier ? avatar(dernier.avatar, 'danse petit', 'rire') : ''}<p>${g.tour === 1 || !g.dernier ? 'Tout le monde est prêt ?' : 'Au suivant !'}</p><h1>À ${nomDe(g.lanceur)} de lancer la roue</h1>`)
   },
   spin() {
     const e = ecranRoue('<h1>Ça tourne…</h1>')
     e.apres = () => tourne()
     return e
   },
+  surprise() {
+    const { type, autre } = g.surprise
+    const { nom, desc } = SURPRISES.find((x) => x.id === type)
+    const qui = type === 'tous' ? g.joueurs : [joueur(g, g.actif), joueur(g, autre)].filter(Boolean)
+    const phrase = { duel: `${nomDe(g.actif)} contre ${nomDe(autre)}. ${desc}`, duo: `${nomDe(g.actif)} et ${nomDe(autre)}, vous le faites à deux.`, inverse: `${nomDe(autre)} choisit à la place ${deNom(g.actif)}.`, cadeau: `Un joker de plus pour ${nomDe(g.actif)}.` }[type] ?? desc
+    return {
+      cle: 'surprise' + g.tour,
+      classe: 'surprise',
+      html: `<p class="annonce">Surprise !</p><div class="tampon">${nom}</div><div class="troupe t${qui.length}">${qui.map((j) => avatar(j.avatar, 'danse', type === 'cadeau' || type === 'tous' ? 'rire' : 'choc')).join('')}</div><h1>${phrase}</h1>`,
+    }
+  },
   choix: () => ({
     cle: 'choix' + g.tour,
     classe: 'choix',
     html: `<div class="moitie action"><span>Action</span></div><div class="moitie verite"><span>Vérité</span></div>
-      <div class="vedette">${avatar(joueur(g, g.actif).avatar)}<h1>${nomDe(g.actif)}, tu choisis quoi ?</h1></div>`,
+      <div class="vedette">${avatar(joueur(g, g.actif).avatar)}<h1>${g.surprise?.type === 'inverse' ? `${nomDe(choisisseur(g))} choisit pour ${nomDe(g.actif)}` : `${nomDe(g.actif)}, tu choisis quoi ?`}</h1></div>`,
   }),
   carte() {
     const c = g.carte
     return {
-      cle: 'carte' + g.tour + c.id,
+      cle: 'carte' + g.tour + c.id + g.actif,
       classe: 'carte',
-      html: `<div class="heros">${avatar(joueur(g, g.actif).avatar)}<b>${nomDe(g.actif)}</b></div>${bulle()}`,
+      html: `<div class="heros"><div id="heros"></div><b>${noms()}</b></div>${bulle()}`,
       parts: {
-        '#note': c.sansSkip ? `Skip refusé ! ${g.alcool ? 'Tu le fais, tu prends un gage, ou tu bois.' : 'Tu le fais, ou tu prends un gage.'}` : '',
+        '#heros': c.special === 'tous' ? `<div class="foule">${g.joueurs.map((j) => avatar(j.avatar)).join('')}</div>` : avatar(joueur(g, g.actif).avatar, '', humeur()),
+        '#note': note(),
       },
       apres: chrono,
     }
@@ -259,12 +302,12 @@ const ECRANS = {
   vote() {
     const { votants, voix, main } = g.vote
     return {
-      cle: 'vote' + g.tour,
+      cle: 'vote' + g.tour + g.actif,
       classe: 'vote',
       html: `<p class="rappel">${esc(g.carte.texte)}</p><h1>${nomDe(g.actif)} veut passer. On accepte ?</h1><div id="urne"></div><p id="note"></p>`,
       parts: {
         '#urne': main
-          ? avatar(joueur(g, g.actif).avatar, 'geant')
+          ? avatar(joueur(g, g.actif).avatar, 'geant', 'stress')
           : votants.map((v) => `<div class="perso ${voix[v] ? 'pret' : 'pense'}">${avatar(joueur(g, v).avatar)}<b>${nomDe(v)}</b><em>${voix[v] ? 'A voté' : 'Réfléchit…'}</em></div>`).join(''),
         '#note': main ? 'Levez la main si vous êtes d’accord. Égalité : ça passe.' : 'Votez sur vos téléphones. Égalité : ça passe.',
       },
@@ -274,21 +317,34 @@ const ECRANS = {
     const v = g.verdict
     const camp = (val) => g.vote.votants.filter((id) => v.voix?.[id] === val).map((id) => avatar(joueur(g, id).avatar)).join('')
     return {
-      cle: 'verdict' + g.tour,
+      cle: 'verdict' + g.tour + g.actif,
       classe: 'verdict',
       html: `<div class="tampon ${v.ok ? 'oui' : 'non'}">${v.ok ? 'Skip accepté' : 'Skip refusé'}</div>
-        ${g.vote.main ? '' : `<div class="camps"><div><b>${v.oui} pour</b><span>${camp('oui')}</span></div><div><b>${v.non} contre</b><span>${camp('non')}</span></div></div>`}`,
+        ${g.vote.main ? '' : `<div class="camps"><div><b>${v.oui} pour</b><span>${camp('oui')}</span></div><div><b>${v.non} contre</b><span>${camp('non')}</span></div></div>`}<div class="sort">${avatar(joueur(g, g.actif).avatar, v.ok ? 'danse' : 'tremble', v.ok ? 'rire' : 'pleure')}</div>`,
     }
   },
+  designer: () => ({
+    cle: 'designer' + g.tour,
+    classe: 'vote',
+    html: `<p class="rappel">Mise doublée, défi réussi !</p><h1>${nomDe(g.actif)}, à qui tu donnes un gage ?</h1><div id="urne">${g.joueurs
+      .filter((j) => j.id !== g.actif)
+      .map((j) => `<div class="perso">${avatar(j.avatar, 'tremble', 'stress')}<b>${esc(j.nom)}</b></div>`)
+      .join('')}</div>`,
+  }),
+  peine: () => ({
+    cle: 'peine' + g.tour,
+    classe: 'vote',
+    html: `<h1>${nomDe(g.peine.qui)}, gage ou gorgées ?</h1><div id="urne">${avatar(joueur(g, g.peine.qui).avatar, 'geant tremble', 'pleure')}</div>`,
+  }),
   gage() {
-    const { type, n, texte } = g.gage
+    const { type, qui, n, textes } = g.gage
     return {
-      cle: 'gage' + g.tour,
+      cle: 'gage' + g.tour + qui,
       classe: 'carte gage',
-      html: `<div class="heros">${avatar(joueur(g, g.actif).avatar)}<b>${nomDe(g.actif)}</b></div>
-        <div class="bulle"><h2>${type === 'gage' ? 'Gage !' : 'Santé !'}</h2>${
+      html: `<div class="heros">${avatar(joueur(g, qui).avatar, 'tremble', type === 'gage' ? 'pleure' : 'choc')}<b>${nomDe(qui)}</b></div>
+        <div class="bulle"><h2>${type === 'gage' ? (textes.length > 1 ? 'Double gage !' : 'Gage !') : 'Santé !'}</h2>${
           type === 'gage'
-            ? `<p class="${taille(texte)}">${esc(texte)}</p>`
+            ? textes.map((t) => `<p class="${textes.length > 1 ? 'petit double' : taille(t)}">${esc(t)}</p>`).join('')
             : `<p class="grand">${n} gorgées</p><p class="petit">Avec ou sans alcool, c'est toi qui vois.</p>`
         }</div>`,
     }
@@ -300,7 +356,7 @@ const ECRANS = {
       cle: 'recap' + g.debut,
       classe: 'recap',
       html: `<h1>Quelle soirée !</h1><p class="bilan">${a} action${s(a)} et ${v} vérité${s(v)} plus tard, voici vos titres.</p>
-        <div class="titres n${g.joueurs.length}">${g.joueurs.map((j, i) => `<div class="titre" style="animation-delay:${0.4 + i * 0.35}s">${avatar(j.avatar)}<b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`).join('')}</div>`,
+        <div class="titres n${g.joueurs.length}">${g.joueurs.map((j, i) => `<div class="titre" style="animation-delay:${0.4 + i * 0.35}s">${avatar(j.avatar, j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'tremble' : 'danse', j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'pleure' : 'rire')}<b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`).join('')}</div>`,
     }
   },
 }
@@ -370,7 +426,7 @@ function tourne() {
     if (x < 1) return requestAnimationFrame(image)
     sons.gagne()
     confettis(40)
-    pose('#cote', `<div class="elu">${avatar(joueur(g, gagnant).avatar)}<h1>${nomDe(gagnant)} !</h1></div>`)
+    pose('#cote', `<div class="elu">${avatar(joueur(g, gagnant).avatar, 'danse', 'choc')}<h1>${nomDe(gagnant)} !</h1></div>`)
   }
   requestAnimationFrame(image)
 }
@@ -391,7 +447,7 @@ function chrono() {
     if (fin && n !== avant && n <= 5 && n > 0) sons.tic()
     avant = n
     const tourne = fin && !sonne
-    pose('#chrono', `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff" stroke="#2B1036" stroke-width="12"/><circle cx="50" cy="50" r="42" fill="none" stroke="${n <= 5 ? '#FF4D3D' : '#FFD23F'}" stroke-width="7" stroke-dasharray="${((reste / sec) * 263.9).toFixed(1)} 264" transform="rotate(-90 50 50)"/><text x="50" y="62" text-anchor="middle" font-size="34">${n}</text></svg><span>${sonne ? 'Temps écoulé !' : tourne || g.carte.sansSkip ? '' : 'Chrono prêt'}</span>`)
+    pose('#chrono', `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff" stroke="#2B1036" stroke-width="12"/><circle cx="50" cy="50" r="42" fill="none" stroke="${n <= 5 ? '#FF4D3D' : '#FFD23F'}" stroke-width="7" stroke-dasharray="${((reste / sec) * 263.9).toFixed(1)} 264" transform="rotate(-90 50 50)"/><text x="50" y="62" text-anchor="middle" font-size="34">${n}</text></svg><span>${sonne ? 'Temps écoulé !' : tourne || note() ? '' : 'Chrono prêt'}</span>`)
   }
   maj()
   if (fin && !sonne) tictac = setInterval(maj, 100)
@@ -401,9 +457,10 @@ function chrono() {
 
 function anime(e) {
   if (e.t === 'reaction') return reaction(e)
-  const son = { arrivee: 'arrivee', depart: 'depart', niveau: 'pop', debut: 'gagne', carte: 'carte', vote: 'vote', bulletin: 'pop', accepte: 'accepte', refuse: 'refuse', gage: 'gage', sonne: 'sonne', bravo: 'bravo', recap: 'recap' }[e.t]
+  const son = { surprise: 'surprise', renvoi: 'renvoi', double: 'double', arrivee: 'arrivee', depart: 'depart', niveau: 'pop', debut: 'gagne', carte: 'carte', vote: 'vote', bulletin: 'pop', accepte: 'accepte', refuse: 'refuse', gage: 'gage', sonne: 'sonne', bravo: 'bravo', recap: 'recap' }[e.t]
   sons[son]?.()
   if (e.t === 'bravo') confettis(90)
+  if (e.t === 'surprise') confettis(60)
   if (e.t === 'recap') confettis(220)
 }
 
@@ -411,7 +468,7 @@ function reaction({ val, id }) {
   const zone = $('#reactions')
   if (zone.childElementCount > 24) return
   const el = document.createElement('div')
-  el.innerHTML = `<i>${val}</i>${avatar(joueur(g, id)?.avatar)}`
+  el.innerHTML = `<i>${val}</i>${avatar(joueur(g, id)?.avatar, 'danse', { '😂': 'rire', '😱': 'choc', '🔥': 'amour', '👏': 'rire', '🙈': 'stress', '🍅': 'choc' }[val])}`
   el.style.left = 1 + Math.random() * 24 + '%'
   zone.appendChild(el)
   sons.pop()

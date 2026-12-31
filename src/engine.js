@@ -1,28 +1,53 @@
 // Règles du jeu, sans affichage ni réseau. La télé est la seule à faire tourner ce fichier.
-import { CONTENU, GAGES, THEMES } from './contenu.js'
+import { CONTENU, DUELS, GAGES, JOKERS, SURPRISES, THEMES } from './contenu.js'
 import { AVATARS } from './avatars.js'
 
 export const MAX_JOUEURS = 8
 export const MIN_JOUEURS = 2
 export const DUREES = [10, 20, 0]
+export const VERSION = 2
+
+// Tout ce que l'hôte peut régler, avec la valeur de départ.
+export const REGLAGES = {
+  mode: 'tous', // 'un' : seul le téléphone de l'hôte, 'tous' : chacun le sien
+  niveau: 0,
+  themes: THEMES.map((t) => t.id),
+  duree: 10,
+  surprises: 1, // 0 jamais, 1 parfois, 2 souvent
+  typesSurprise: SURPRISES.map((s) => s.id),
+  jokers: 1, // par joueur, 0 à 3
+  typesJoker: JOKERS.map((j) => j.id),
+  alcool: false,
+  skip: true, // sinon on fait le défi ou on prend un gage
+  chronos: true,
+  anonyme: false,
+  reactions: true,
+  sons: true,
+  animations: true,
+}
+const VALEURS = { mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3] }
+const LISTES = { themes: THEMES, typesSurprise: SURPRISES, typesJoker: JOKERS }
+export const reglagesDe = (g) => Object.fromEntries(Object.keys(REGLAGES).map((k) => [k, g[k]]))
+const CHANCE = [0, 0.2, 0.45]
 export const EMOJIS = ['😂', '😱', '🔥', '👏', '🙈', '🍅']
 
-export function nouvellePartie(code) {
+export function nouvellePartie(code, reglages) {
   return {
+    ...structuredCloneSimple(REGLAGES),
+    ...reglages,
+    v: VERSION,
     code,
-    phase: 'lobby', // lobby | roue | spin | choix | carte | vote | verdict | gage | recap
-    mode: 'tous', // 'un' : seul le téléphone de l'hôte, 'tous' : chacun le sien
-    niveau: 0,
-    themes: THEMES.map((t) => t.id),
-    alcool: false,
-    anonyme: false,
-    duree: 10,
+    // lobby | roue | spin | surprise | choix | carte | vote | verdict | designer | peine | gage | recap
+    phase: 'lobby',
     hote: null,
     joueurs: [],
     tour: 0, // augmente à chaque passage de joueur
     manche: 1, // une manche = tout le monde est passé une fois
     passes: [],
-    actif: null,
+    actif: null, // qui fait le défi
+    tourDe: null, // à qui était le tour (différent après un renvoi)
+    surprise: null, // { type, autre }
+    peine: null, // { qui, fois } : gage ou gorgées à choisir
     lanceur: null,
     dernier: null,
     carte: null,
@@ -34,6 +59,8 @@ export function nouvellePartie(code) {
   }
 }
 
+const structuredCloneSimple = (o) => JSON.parse(JSON.stringify(o)) // vieux navigateurs de télé
+
 export const joueur = (g, id) => g.joueurs.find((j) => j.id === id)
 export const joueurDuTel = (g, tel) => g.joueurs.find((j) => j.tel && j.tel === tel)
 export const estHote = (g, tel) => !!g.hote && joueurDuTel(g, tel)?.id === g.hote
@@ -44,7 +71,8 @@ const memeNom = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr'
 export const peutAgir = (g, tel, id) =>
   estHote(g, tel) || (g.mode === 'tous' && !!id && joueurDuTel(g, tel)?.id === id)
 
-const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0 })
+const stats0 = () => ({ action: 0, verite: 0, skip: 0, gage: 0, gorgees: 0, cible: 0, duel: 0 })
+const jokersDepart = (g) => (g.typesJoker.length ? g.jokers : 0)
 
 function avatarLibre(g, voulu, sauf) {
   const pris = new Set(g.joueurs.filter((j) => j.id !== sauf).map((j) => j.avatar))
@@ -64,6 +92,7 @@ function ajoute(g, nom, avatar, tel, ctx) {
     avatar: avatarLibre(g, avatar),
     tel: tel || null,
     stats: stats0(),
+    jokers: jokersDepart(g),
   }
   g.joueurs.push(j)
   return j
@@ -101,35 +130,95 @@ export function remplit(texte, nom) {
     .replaceAll('{j}', nom)
 }
 
+const duels = (niveau) =>
+  DUELS[niveau].map((brut, i) => {
+    const [texte, sec] = brut.split('|')
+    return { id: `duel-${niveau}-${i}`, theme: 'duel', type: 'duel', texte, sec: sec ? +sec : 0 }
+  })
+
+// Qui peut décider pour ce tour : la surprise « choix volé » change de main.
+export const choisisseur = (g) => (g.surprise?.type === 'inverse' ? g.surprise.autre : g.actif)
+const auHasard = (g, rand, sauf) => parmi(g.joueurs.filter((j) => j.id !== sauf), rand).id
+
 function pioche(g, type, ctx) {
-  const c = tire(cartes(g.niveau, g.themes, type), ctx)
+  const special = ['tous', 'duo', 'duel'].includes(g.surprise?.type) ? g.surprise.type : null
+  let pool = type === 'duel' ? duels(g.niveau) : cartes(g.niveau, g.themes, type)
+  if (special && type !== 'duel') {
+    // À plusieurs, il faut une carte sans cible ; à défaut dans ces thèmes, on prend dans les autres.
+    const libre = (c) => !c.texte.includes('{j}')
+    pool = pool.filter(libre)
+    if (!pool.length) pool = cartes(g.niveau, THEMES.map((t) => t.id), type).filter(libre)
+  }
+  const c = tire(pool, ctx)
   let cible = null
-  let texte = c.texte
-  if (texte.includes('{j}')) {
+  if (special === 'duo' || special === 'duel') cible = g.surprise.autre
+  else if (c.texte.includes('{j}')) {
     // On vise d'abord ceux qui ont été le moins visés.
     const autres = g.joueurs.filter((j) => j.id !== g.actif)
     const min = Math.min(...autres.map((j) => j.stats.cible))
-    const j = parmi(autres.filter((x) => x.stats.cible === min), ctx.rand)
-    cible = j.id
-    texte = remplit(texte, j.nom)
+    cible = parmi(autres.filter((x) => x.stats.cible === min), ctx.rand).id
   }
-  g.carte = { ...c, texte, cible, sansSkip: false, fin: 0, sonne: false }
+  g.carte = {
+    ...c,
+    brut: c.texte,
+    texte: cible ? remplit(c.texte, joueur(g, cible).nom) : c.texte,
+    sec: g.chronos ? c.sec : 0,
+    cible,
+    special,
+    ...carteNeuve(g),
+  }
   g.phase = 'carte'
+}
+// sansSkip : plus de vote possible. refuse : le vote a dit non. double : mise doublée.
+const carteNeuve = (g) => ({ sansSkip: !g.skip, refuse: false, double: false, fin: 0, sonne: false })
+
+const jokerPossible = (g, type) =>
+  g.phase === 'carte' && !g.carte.special && !g.carte.double && g.typesJoker.includes(type) && joueur(g, g.actif).jokers > 0
+export const peutRenvoyer = (g) => jokerPossible(g, 'renvoi')
+export const peutDoubler = (g) => jokerPossible(g, 'double') && !g.carte.refuse
+
+function vide(g) {
+  g.actif = g.tourDe = null
+  g.carte = g.vote = g.verdict = g.gage = g.surprise = g.peine = null
 }
 
 function finPartie(g) {
   g.phase = 'recap'
-  g.actif = null
-  g.carte = g.vote = g.verdict = g.gage = null
+  vide(g)
   g.titres = titres(g)
+}
+
+// Donne un gage (ou deux), ou laisse choisir si les gorgées sont permises.
+function punit(g, qui, fois, ctx, ev) {
+  if (g.alcool) {
+    g.peine = { qui, fois }
+    g.phase = 'peine'
+  } else donneGage(g, qui, fois, 'gage', ctx, ev)
+}
+
+function donneGage(g, qui, fois, val, ctx, ev) {
+  const st = joueur(g, qui).stats
+  if (val === 'gorgees' && g.alcool) {
+    const n = (g.niveau + 2) * fois
+    st.gorgees += n
+    g.gage = { type: 'gorgees', qui, n }
+  } else {
+    st.gage += fois
+    const pool = GAGES.map((texte, i) => ({ id: 'g' + i, texte }))
+    const textes = [tire(pool, ctx).texte]
+    if (fois > 1) textes.push(tire(pool.filter((c) => c.texte !== textes[0]), ctx).texte)
+    g.gage = { type: 'gage', qui, textes }
+  }
+  g.peine = null
+  g.phase = 'gage'
+  ev.push({ t: 'gage' })
 }
 
 export const tempsEcoule = (g, now) => g.duree > 0 && now - g.debut >= g.duree * 60000
 
 function versRoue(g) {
   g.phase = 'roue'
-  g.actif = null
-  g.carte = g.vote = g.verdict = g.gage = null
+  vide(g)
   if (!joueur(g, g.lanceur)) g.lanceur = g.hote
 }
 
@@ -143,8 +232,9 @@ function mancheFinie(g, now) {
 }
 
 function finTour(g, ctx) {
-  g.passes.push(g.actif)
-  g.dernier = g.lanceur = g.actif
+  const id = g.tourDe ?? g.actif
+  g.passes.push(id)
+  g.dernier = g.lanceur = id
   if (!mancheFinie(g, ctx.now)) versRoue(g)
 }
 
@@ -165,11 +255,17 @@ function retire(g, id, ctx, ev) {
   if (g.phase === 'lobby' || g.phase === 'recap') return
   if (g.joueurs.length < MIN_JOUEURS) return finPartie(g)
   if (g.actif === id) {
+    if (g.tourDe && g.tourDe !== id && joueur(g, g.tourDe)) return finTour(g, ctx)
     if (!mancheFinie(g, ctx.now)) versRoue(g)
     return
   }
   if (!joueur(g, g.lanceur)) g.lanceur = g.hote
-  if (g.carte?.cible === id && g.phase !== 'gage') {
+  if (g.gage?.qui === id || g.peine?.qui === id) return finTour(g, ctx)
+  if (g.surprise?.autre === id) {
+    // L'adversaire ou le partenaire est parti : le tour redevient normal.
+    g.surprise = g.carte = g.vote = g.verdict = null
+    if (g.phase !== 'gage' && g.phase !== 'peine') g.phase = 'choix'
+  } else if (g.carte?.cible === id && ['carte', 'vote', 'verdict'].includes(g.phase)) {
     g.vote = g.verdict = null
     pioche(g, g.carte.type, ctx)
   } else if (g.phase === 'vote') {
@@ -251,21 +347,19 @@ export function applique(g, m, ctx) {
     case 'regler': {
       if (!hote || g.phase !== 'lobby') break
       const { cle, val } = m
-      if (cle === 'mode' && ['un', 'tous'].includes(val)) g.mode = val
-      if (cle === 'niveau' && [0, 1, 2].includes(val)) {
-        if (g.niveau !== val) ev.push({ t: 'niveau' })
-        g.niveau = val
-      }
-      if (cle === 'duree' && DUREES.includes(val)) g.duree = val
-      if (cle === 'alcool') g.alcool = !!val
-      if (cle === 'anonyme') g.anonyme = !!val
-      if (cle === 'theme' && THEMES.some((t) => t.id === val))
-        g.themes = THEMES.map((t) => t.id).filter((t) => (t === val ? !g.themes.includes(t) : g.themes.includes(t)))
+      if (LISTES[cle]) {
+        if (LISTES[cle].some((x) => x.id === val))
+          g[cle] = LISTES[cle].map((x) => x.id).filter((x) => (x === val) !== g[cle].includes(x))
+      } else if (VALEURS[cle]) {
+        if (!VALEURS[cle].includes(val)) break
+        if (cle === 'niveau' && g.niveau !== val) ev.push({ t: 'niveau' })
+        g[cle] = val
+      } else if (typeof REGLAGES[cle] === 'boolean') g[cle] = !!val
       break
     }
     case 'demarrer':
       if (!hote || g.phase !== 'lobby' || g.joueurs.length < MIN_JOUEURS || !g.themes.length) break
-      g.joueurs.forEach((j) => (j.stats = stats0()))
+      g.joueurs.forEach((j) => Object.assign(j, { stats: stats0(), jokers: jokersDepart(g) }))
       Object.assign(g, { manche: 1, passes: [], dernier: null, lanceur: g.hote, debut: ctx.now, titres: null })
       g.tour++
       versRoue(g)
@@ -278,10 +372,31 @@ export function applique(g, m, ctx) {
       g.phase = 'spin'
       break
     case '_arrete':
-      if (g.phase === 'spin') g.phase = 'choix'
+      if (g.phase !== 'spin') break
+      g.phase = 'choix'
+      if (!g.surpriseAvant && ctx.rand() < CHANCE[g.surprises]) {
+        const types = g.typesSurprise.filter(
+          (t) => (t !== 'tous' || g.joueurs.length > 2) && (t !== 'cadeau' || jokersDepart(g) > 0),
+        )
+        if (types.length) {
+          const type = parmi(types, ctx.rand)
+          g.surprise = { type, autre: ['tous', 'cadeau'].includes(type) ? null : auHasard(g, ctx.rand, g.actif) }
+          g.phase = 'surprise'
+          if (type === 'cadeau') joueur(g, g.actif).jokers++
+          ev.push({ t: 'surprise' })
+        }
+      }
+      g.surpriseAvant = g.phase === 'surprise' // jamais deux tours de suite
+      break
+    case '_revele':
+      if (g.phase !== 'surprise') break
+      g.phase = 'choix'
+      if (g.surprise.type !== 'duel') break
+      pioche(g, 'duel', ctx)
+      ev.push({ t: 'carte' })
       break
     case 'choisir':
-      if (g.phase !== 'choix' || !peutAgir(g, m.tel, g.actif) || !['action', 'verite'].includes(m.val)) break
+      if (g.phase !== 'choix' || !peutAgir(g, m.tel, choisisseur(g)) || !['action', 'verite'].includes(m.val)) break
       pioche(g, m.val, ctx)
       ev.push({ t: 'carte' })
       break
@@ -303,16 +418,65 @@ export function applique(g, m, ctx) {
       break
     case 'fait': {
       if (!peutAgir(g, m.tel, g.actif)) break
-      if (g.phase === 'carte') {
-        joueur(g, g.actif).stats[g.carte.type]++
-        if (g.carte.cible) joueur(g, g.carte.cible).stats.cible++
-      } else if (g.phase !== 'gage') break
+      if (g.phase !== 'carte' || g.carte.special === 'duel') break
+      const { type, cible, special, double } = g.carte
+      if (special === 'tous') g.joueurs.forEach((j) => j.stats[type]++)
+      else joueur(g, g.actif).stats[type]++
+      if (special === 'duo') joueur(g, cible).stats[type]++
+      else if (cible) joueur(g, cible).stats.cible++
       ev.push({ t: 'bravo', id: g.actif })
-      finTour(g, ctx)
+      if (double) g.phase = 'designer'
+      else finTour(g, ctx)
       break
     }
+    case 'fini': // gage terminé
+      if (g.phase !== 'gage' || !peutAgir(g, m.tel, g.gage.qui)) break
+      ev.push({ t: 'bravo', id: g.gage.qui })
+      finTour(g, ctx)
+      break
+    case 'gagnant': {
+      if (g.phase !== 'carte' || g.carte.special !== 'duel') break
+      if (!peutAgir(g, m.tel, g.actif) && !peutAgir(g, m.tel, g.carte.cible)) break
+      const duo = [g.actif, g.carte.cible]
+      if (!duo.includes(m.val)) break
+      duo.forEach((id) => joueur(g, id).stats.action++)
+      joueur(g, m.val).stats.duel++
+      ev.push({ t: 'bravo', id: m.val })
+      punit(g, duo.find((id) => id !== m.val), 1, ctx, ev)
+      break
+    }
+    case 'renvoyer': {
+      if (!peutRenvoyer(g) || !peutAgir(g, m.tel, g.actif) || m.val === g.actif || !joueur(g, m.val)) break
+      const de = g.actif
+      joueur(g, de).jokers--
+      g.tourDe ??= de
+      g.actif = m.val
+      Object.assign(g.carte, carteNeuve(g))
+      if (g.carte.cible === g.actif) {
+        // Le défi visait justement cette personne : on échange les rôles.
+        g.carte.cible = de
+        g.carte.texte = remplit(g.carte.brut, joueur(g, de).nom)
+      }
+      g.carte.de = de
+      ev.push({ t: 'renvoi' })
+      break
+    }
+    case 'doubler':
+      if (!peutDoubler(g) || !peutAgir(g, m.tel, g.actif)) break
+      joueur(g, g.actif).jokers--
+      Object.assign(g.carte, { double: true, sansSkip: true })
+      ev.push({ t: 'double' })
+      break
+    case 'designer':
+      if (g.phase !== 'designer' || !peutAgir(g, m.tel, g.actif) || m.val === g.actif || !joueur(g, m.val)) break
+      punit(g, m.val, 1, ctx, ev)
+      break
+    case 'peine':
+      if (g.phase !== 'peine' || !peutAgir(g, m.tel, g.peine.qui)) break
+      donneGage(g, g.peine.qui, g.peine.fois, m.val, ctx, ev)
+      break
     case 'skip': {
-      if (g.phase !== 'carte' || g.carte.sansSkip || !peutAgir(g, m.tel, g.actif)) break
+      if (g.phase !== 'carte' || g.carte.sansSkip || g.carte.special === 'duel' || !peutAgir(g, m.tel, g.actif)) break
       const votants =
         g.mode === 'tous'
           ? g.joueurs.filter((j) => j.id !== g.actif && j.tel && ctx.enLigne.has(j.tel)).map((j) => j.id)
@@ -338,28 +502,16 @@ export function applique(g, m, ctx) {
       if (g.verdict.ok) finTour(g, ctx)
       else {
         g.phase = 'carte'
-        g.carte.sansSkip = true
+        g.carte.sansSkip = g.carte.refuse = true
         g.vote = g.verdict = null
       }
       break
-    case 'gage': {
-      if (g.phase !== 'carte' || !g.carte.sansSkip || !peutAgir(g, m.tel, g.actif)) break
-      const s = joueur(g, g.actif).stats
-      if (m.val === 'gorgees' && g.alcool) {
-        const n = g.niveau + 2
-        s.gorgees += n
-        g.gage = { type: 'gorgees', n }
-      } else {
-        s.gage++
-        const c = tire(GAGES.map((texte, i) => ({ id: 'g' + i, texte })), ctx)
-        g.gage = { type: 'gage', texte: c.texte }
-      }
-      g.phase = 'gage'
-      ev.push({ t: 'gage' })
+    case 'gage':
+      if (g.phase !== 'carte' || !g.carte.sansSkip || g.carte.special === 'duel' || !peutAgir(g, m.tel, g.actif)) break
+      donneGage(g, g.actif, g.carte.double ? 2 : 1, m.val, ctx, ev)
       break
-    }
     case 'absent': // l'hôte passe le tour de quelqu'un
-      if (!hote || !g.actif || !['choix', 'carte', 'vote', 'gage'].includes(g.phase)) break
+      if (!hote || !g.actif || !['choix', 'carte', 'vote', 'designer', 'peine', 'gage'].includes(g.phase)) break
       finTour(g, ctx)
       break
     case 'terminer':
@@ -371,7 +523,7 @@ export function applique(g, m, ctx) {
       g.titres = null
       break
     case 'reaction':
-      if (moi && EMOJIS.includes(m.val)) ev.push({ t: 'reaction', val: m.val, id: moi.id })
+      if (g.reactions && moi && EMOJIS.includes(m.val)) ev.push({ t: 'reaction', val: m.val, id: moi.id })
       break
   }
   if (avant !== 'recap' && g.phase === 'recap') ev.push({ t: 'recap' })
@@ -379,6 +531,7 @@ export function applique(g, m, ctx) {
 }
 
 const TITRES = [
+  { cle: 'duel', nom: 'Gladiateur', d: (n) => `${n} duel${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}` },
   { cle: 'gage', nom: 'Aimant à gages', d: (n) => `${n} gage${n > 1 ? 's' : ''} au compteur` },
   { cle: 'skip', nom: "As de l'esquive", d: (n) => `${n} skip${n > 1 ? 's' : ''} accordé${n > 1 ? 's' : ''}` },
   { cle: 'gorgees', nom: 'Grande soif', d: (n) => `${n} gorgées` },

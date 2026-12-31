@@ -17,6 +17,14 @@
 .tel .btn:disabled { background: #e5dfe8; color: #5d4b66; box-shadow: none; }
 .tel .jaune { background: var(--jaune); }
 .tel .rouge, .tel .action.btn { background: #d9301f; color: #fff; }
+.tel .joker { background: #7a35c9; color: #fff; }
+.tel .aide { font-size: 0.95rem; margin-top: -0.4rem; }
+.tel .cibles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.tel .cibles .btn { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; overflow-wrap: anywhere; text-align: left; }
+.tel .cibles .avatar { width: 2.8rem; flex: none; }
+.tel .quatre { grid-template-columns: repeat(4, 1fr); }
+.tel .plus { margin-top: 0.6rem; }
+.tel .sac { font-size: 0.9rem; font-weight: 700; }
 .tel .bleu, .tel .verite.btn { background: var(--verite); color: #fff; }
 .tel .vert { background: #137a4b; color: #fff; }
 .tel .mini { width: auto; flex: none; padding: 0.6rem 0.7rem 0.45rem; font-size: 0.85rem; border-radius: 0.7rem; box-shadow: 0 3px 0 var(--encre); }
@@ -65,6 +73,8 @@
 .tel .alerte p { margin-bottom: 0.6rem; }
 .tel .rappel { padding: 1rem; background: #fff; border: 3px solid var(--encre); border-radius: 1.2rem; text-align: left; }
 .tel .rappel b { font-weight: 800; color: #c42617; }
+.tel .legende { margin: 0.5rem 0; font-size: 0.95rem; }
+.tel .rappel.duel b { color: #7a35c9; }
 .tel .rappel.verite b { color: #1d50d8; }
 .tel .rappel p { font-size: 1.25rem; font-weight: 700; }
 .tel .duel { display: grid; gap: 1rem; }
@@ -76,6 +86,6 @@
 .tel footer button { padding: 0.5rem 0; font-size: 1.8rem; line-height: 1.1; background: none; border: 0; touch-action: manipulation; }
 .tel footer button:active { transform: scale(1.4) rotate(-8deg); }
 @media (prefers-reduced-motion: reduce) { .tel * { transition: none !important; } }
-[data-niveau='2'].tel .page > h1, [data-niveau='2'].tel h2, [data-niveau='2'].tel label, [data-niveau='2'].tel .info, [data-niveau='2'].tel .corps > h1, [data-niveau='2'].tel .corps > p, [data-niveau='2'].tel header b, [data-niveau='2'].tel .page > p, [data-niveau='2'].tel .lien, [data-niveau='2'].tel .page > ul span, [data-niveau='2'].tel .bascule { color: #fff; }
+[data-niveau='2'].tel .page > h1, [data-niveau='2'].tel h2, [data-niveau='2'].tel label, [data-niveau='2'].tel .info, [data-niveau='2'].tel .corps > h1, [data-niveau='2'].tel .corps > p, [data-niveau='2'].tel .sac, [data-niveau='2'].tel .legende, [data-niveau='2'].tel header b, [data-niveau='2'].tel .page > p, [data-niveau='2'].tel .lien, [data-niveau='2'].tel .page > ul span, [data-niveau='2'].tel .bascule { color: #fff; }
 [data-niveau='2'].tel .feuille h2, [data-niveau='2'].tel .feuille label { color: var(--encre); }
-[data-niveau='2'].tele #consigne, [data-niveau='2'].tele .cote, [data-niveau='2'].tele .heros b, [data-niveau='2'].tele #note, [data-niveau='2'].tele .vote, [data-niveau='2'].tele .camps, [data-niveau='2'].tele .recap > h1, [data-niveau='2'].tele .bilan, [data-niveau='2'].tele #monde b, [data-niveau='2'].tele .discret { color: #fff; }
+[data-niveau='2'].tele #consigne, [data-niveau='2'].tele .cote, [data-niveau='2'].tele .heros b, [data-niveau='2'].tele .vote, [data-niveau='2'].tele .camps, [data-niveau='2'].tele .recap > h1, [data-niveau='2'].tele .bilan, [data-niveau='2'].tele #monde b, [data-niveau='2'].tele .discret, [data-niveau='2'].tele .annonce, [data-niveau='2'].tele .surprise h1 { color: #fff; }
