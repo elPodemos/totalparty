@@ -1,272 +1,307 @@
-/* 1rem = 1 % de la largeur d'un écran 16/9. CSS volontairement simple : vieux navigateurs de télé. */
+/* 1rem = 1 % de la largeur d'un écran 16/9. CSS volontairement simple : vieux navigateurs de télé (ni gap en flex, ni inset, ni clamp). */
 .tele { overflow: hidden; height: 100vh; font-size: 2rem; }
-.tele #fond, .tele #reactions, .tele #confettis { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-.tele #fond { background: repeating-conic-gradient(from 0deg at 50% 50%, var(--fond) 0 10deg, var(--fond2) 10deg 20deg); }
+.tele #fond, .tele #reactions, .tele #rideau { position: fixed; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .tele #cadre { position: absolute; top: 50%; left: 50%; width: 100rem; height: 56.25rem; margin: -28.125rem 0 0 -50rem; }
 .tele #scene, .tele .ecran { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-.tele .attente { position: absolute; top: 45%; left: 15%; width: 70%; text-align: center; font-size: 2.6rem; }
+.tele .attente { position: absolute; top: 40%; left: 15%; width: 70%; text-align: center; font-size: 2.6rem; }
 .tele h1 { font-size: 4.6rem; }
-.tele .avatar .oeil { transform-box: fill-box; transform-origin: center; animation: cligne 4.5s infinite; }
-.tele .perso:nth-child(odd) .oeil { animation-delay: 1.7s; }
-@keyframes cligne { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
 
-.tele #son { position: absolute; z-index: 5; top: 0.8rem; left: 50%; width: 38rem; margin-left: -18rem; padding: 0.7rem; font-size: 1.6rem; background: var(--encre); color: #fff; border: 0; border-radius: 3rem; }
+/* Décor : rayons qui tournent très lentement, et la scène où se tiennent les personnages. */
+.tele #fond i { position: absolute; top: 50%; left: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(from 0deg at 50% 50%, var(--fond) 0 10deg, var(--fond2) 10deg 20deg); animation: tourne 160s linear infinite; will-change: transform; }
+.tele #fond::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 38%, rgba(43, 16, 54, 0.2) 100%); }
+.tele #sol { position: absolute; top: 42.5rem; left: -40rem; width: 180rem; height: 90rem; border: 0.6rem solid var(--encre); border-radius: 50%; background: radial-gradient(circle, var(--sol2) 26%, transparent 27%) 0 0 / 2.2rem 2.2rem, radial-gradient(circle, var(--sol2) 26%, transparent 27%) 1.1rem 1.1rem / 2.2rem 2.2rem, var(--sol); }
+
+/* Changements d'écran */
+.tele .sort { animation: sort 0.15s ease-in forwards; }
+.tele .reste { animation: none; }
+@keyframes sort { 100% { opacity: 0; } }
+.tele .coulisses { visibility: hidden; }
+.tele .coulisses, .tele .coulisses *, .tele .coulisses *::before { animation-play-state: paused !important; }
+.tele #rideau { z-index: 8; visibility: hidden; }
+.tele #rideau.traverse { visibility: visible; }
+.tele #rideau i { position: absolute; top: -10%; left: -35%; width: 170%; height: 120%; border: solid var(--encre); border-width: 0 1rem; background: var(--action); transform: translateX(-130%) skewX(-14deg); }
+.tele #rideau i:nth-child(2) { background: var(--jaune); }
+.tele #rideau i:nth-child(3) { background: var(--encre); }
+.tele #rideau.traverse i { animation: rideau 0.84s cubic-bezier(0.6, 0, 0.4, 1) both; }
+.tele #rideau.traverse i:nth-child(2) { animation-delay: 0.05s; animation-duration: 0.77s; }
+.tele #rideau.traverse i:nth-child(3) { animation-delay: 0.1s; animation-duration: 0.7s; }
+@keyframes rideau { 0% { transform: translateX(-130%) skewX(-14deg); } 45%, 55% { transform: translateX(0) skewX(-14deg); } 100% { transform: translateX(130%) skewX(-14deg); } }
+
+.tele #son { position: absolute; z-index: 9; top: 0.8rem; left: 50%; width: 38rem; margin-left: -18rem; padding: 0.7rem; font-size: 1.6rem; background: var(--encre); color: #fff; border: 0; border-radius: 3rem; }
 .tele #bandeau { position: absolute; z-index: 3; top: 2rem; left: 3rem; right: 3rem; display: flex; justify-content: space-between; align-items: center; font-size: 1.9rem; }
 .tele #bandeau .logo { font-size: 2.8rem; }
 .tele #bandeau span:last-child:not(.logo) { background: var(--encre); color: #fff; border-radius: 2rem; padding: 0.7rem 1.6rem 0.5rem; }
-.tele #coin { position: absolute; z-index: 3; right: 2.5rem; bottom: 2.5rem; width: 9rem; text-align: center; background: #fff; border: 0.4rem solid var(--encre); border-radius: 1.2rem; overflow: hidden; }
+.tele #coin { position: absolute; z-index: 3; right: 2rem; bottom: 1.6rem; width: 8.2rem; text-align: center; background: #fff; border: 0.4rem solid var(--encre); border-radius: 1.2rem; overflow: hidden; }
 .tele #coin:empty { display: none; }
 .tele #coin b { display: block; margin-top: -0.4rem; padding-bottom: 0.2rem; font-family: 'Titan One'; font-weight: 400; letter-spacing: 0.1em; }
 .tele .qr { display: block; width: 100%; }
 
 /* Salon */
-.tele .entree { position: absolute; top: 4rem; left: 4rem; width: 38rem; }
-.tele .entree .logo { font-size: 10.4rem; line-height: 0.92; transform: rotate(-3deg); }
+.tele .entree { position: absolute; top: 3.4rem; left: 4rem; width: 38rem; }
+.tele .entree .logo { font-size: 10.4rem; line-height: 0.92; transform: rotate(-3deg); animation: logo 5s ease-in-out infinite alternate; }
+@keyframes logo { 0% { transform: rotate(-4deg); } 100% { transform: rotate(-1.5deg) scale(1.02); } }
 .tele .ticket { display: flex; align-items: center; margin-top: 3rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; padding: 1rem; box-shadow: 0 0.8rem 0 var(--encre); }
 .tele .ticket .qr { width: 18rem; flex: none; }
 .tele .ticket div { flex: 1; min-width: 0; padding-left: 0.6rem; font-size: 1.7rem; line-height: 1.35; }
 .tele .ticket .url { overflow-wrap: anywhere; word-break: break-word; font-weight: 800; }
 .tele .ticket b { display: block; font: 400 4.6rem/1.1 'Titan One'; letter-spacing: 0.06em; }
-.tele .discret { margin-top: 2.4rem; background: none; border: 0; text-decoration: underline; font-size: 1.6rem; padding: 0.4rem; }
-.tele .salle { position: absolute; top: 5rem; left: 46rem; width: 51rem; text-align: center; }
-.tele #monde { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 1.6rem; }
-.tele .perso { text-align: center; font-size: 1.9rem; }
-.tele .perso b { display: block; margin-top: 0.4rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tele .discret { margin-top: 1.8rem; padding: 0.6rem 1.4rem 0.4rem; font-size: 1.5rem; color: #fff; background: var(--encre); border: 0; border-radius: 2rem; }
+.tele .salle { position: absolute; top: 3.4rem; left: 46rem; width: 51rem; text-align: center; }
+.tele #monde { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 1rem; }
+.tele .perso { position: relative; text-align: center; font-size: 1.9rem; }
+.tele .perso b { display: block; margin-top: 0.4rem; color: var(--texte); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tele #monde .perso { height: 14.4rem; }
-.tele #monde .avatar { width: 11rem; margin: 0 auto; animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); }
-.tele .vide i { display: block; width: 10rem; height: 10rem; margin: 0.6rem auto; border: 0.4rem dashed var(--encre); border-radius: 50%; opacity: 0.3; }
-@keyframes saute { 0% { transform: translateY(6rem) scale(0.2); } 100% { transform: none; } }
-.tele #consigne { margin-top: 1.4rem; font-size: 2.3rem; font-weight: 800; }
-.tele #regles { margin-top: 1rem; }
-.tele #regles span { display: inline-block; margin: 0.4rem; padding: 0.7rem 1.4rem 0.5rem; background: #fff; border: 0.3rem solid var(--encre); border-radius: 2rem; font-size: 1.5rem; }
-.tele #regles span:first-child { background: var(--encre); color: #fff; }
+.tele #monde .avatar { width: 11rem; margin: 0 auto; animation: respire 1.6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.tele #monde .perso:nth-child(odd) .avatar { animation-delay: -0.9s; }
+.tele #monde .arrive .avatar { animation: tombe 0.8s cubic-bezier(0.4, 0, 0.7, 1); }
+.tele #monde .arrive b { animation: surgit 0.3s 0.45s backwards; }
+@keyframes tombe { 0% { transform: translateY(-50rem) scale(0.8, 1.2); } 50% { transform: none; } 62% { transform: scale(1.3, 0.65); } 78% { transform: translateY(-12%) scale(0.92, 1.1); } 90% { transform: scale(1.06, 0.94); } }
+.tele .vide i { display: block; width: 9.4rem; height: 9.4rem; margin: 0.8rem auto; border: 0.4rem dashed var(--texte); border-radius: 50%; opacity: 0.3; }
+.tele #consigne { margin-top: 0.8rem; font-size: 2.3rem; font-weight: 800; color: var(--texte); }
+.tele #programme { display: flex; align-items: center; margin-top: 1.2rem; padding: 1.2rem 1.6rem 1rem; text-align: left; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+.tele #jeu { flex: none; width: 17rem; text-align: center; }
+.tele #jeu .icone { width: 6.6rem; margin: 0 auto 0.4rem; animation: surgit 0.4s var(--rebond); }
+.tele #jeu h2 { font-size: 2.1rem; }
+.tele #regles { flex: 1; padding-left: 1.2rem; }
+.tele #regles span { display: inline-block; margin: 0.25rem; padding: 0.5rem 1.1rem 0.3rem; background: #efe7f4; border-radius: 2rem; font-size: 1.5rem; }
 
 /* Roue */
-.tele .disque { position: absolute; left: 4rem; top: 5.2rem; width: 49rem; height: 49rem; }
+.tele .disque { position: absolute; left: 3rem; top: 4.6rem; width: 50rem; height: 50rem; animation: roule 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+@keyframes roule { 0% { transform: translateX(-70rem) rotate(-260deg); } }
 .tele .disque svg { width: 100%; height: 100%; display: block; }
 .tele .disque text { font-family: 'Titan One'; fill: var(--encre); }
-.tele .passe { opacity: 0.3; }
-.tele .fleche { position: absolute; top: -1.6rem; left: 50%; width: 0; height: 0; margin-left: -2.4rem; border: 2.4rem solid transparent; border-top: 5rem solid #fff; border-bottom: 0; transform-origin: 50% 0; filter: drop-shadow(0 0.4rem 0 var(--encre)) drop-shadow(0 0 0.15rem var(--encre)); }
-.tele .cote { position: absolute; left: 57rem; top: 14rem; width: 39rem; }
-.tele .cote p { font-size: 2.6rem; margin-bottom: 1rem; }
+.tele .part { transition: opacity 0.4s; }
+.tele .passe { opacity: 0.35; }
+.tele .perdu { opacity: 0.22; }
+.tele .ampoules { fill: #fff6c9; animation: ampoule 1.4s steps(1) infinite; }
+.tele .ampoules.a1 { animation-delay: -0.7s; }
+.tele .tourne .ampoules { animation-duration: 0.36s; }
+.tele .tourne .ampoules.a1 { animation-delay: -0.18s; }
+.tele .gagne .ampoules { animation-duration: 0.3s; animation-delay: 0s; }
+@keyframes ampoule { 0% { fill: #fff6c9; } 50% { fill: #a8231a; } }
+.tele .gagne { animation: gagne 0.5s var(--rebond); }
+@keyframes gagne { 40% { transform: scale(1.06); } }
+.tele .fleche { position: absolute; top: -1.4rem; left: 50%; width: 0; height: 0; margin-left: -2.4rem; border: 2.4rem solid transparent; border-top: 5.4rem solid #fff; border-bottom: 0; transform-origin: 50% 0; filter: drop-shadow(0 0.4rem 0 var(--encre)) drop-shadow(0 0 0.15rem var(--encre)) drop-shadow(0 0 0.15rem var(--encre)); }
+.tele .cote { position: absolute; left: 57rem; top: 9rem; width: 40rem; height: 33rem; display: flex; flex-direction: column; justify-content: center; color: var(--texte); }
+.tele .cote p { font-size: 2.8rem; margin-bottom: 1rem; font-weight: 700; }
 .tele .cote h1 { font-size: 5.4rem; overflow-wrap: break-word; }
-.tele .elu { animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); margin-top: -4rem; }
-.tele .elu .avatar { width: 21rem; margin-bottom: 1rem; }
+.tele .elu { text-align: center; animation: surgit 0.5s var(--rebond); }
+.tele .elu .avatar { width: 24rem; margin: 0 auto 1rem; }
+.tele .elu h1 { font-size: 5.8rem; }
+.tele .petit.avatar { width: 13rem; margin: 0 0 1.4rem; }
 
 /* Action ou vérité */
 .tele .choix { width: 100vw; height: 100vh; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; background: var(--encre); }
 .tele .moitie { position: absolute; top: 0; width: 64%; height: 100%; display: flex; align-items: center; color: #fff; }
-.tele .moitie span { font: 400 8.6rem/1 'Titan One'; -webkit-text-stroke: 0.8rem var(--encre); paint-order: stroke fill; }
-.tele .moitie.action { left: 0; background: var(--action); clip-path: polygon(0 0, 88% 0, 68% 100%, 0 100%); animation: gauche 0.5s cubic-bezier(0.2, 1.2, 0.4, 1); padding-left: 5rem; }
-.tele .moitie.verite { right: 0; background: var(--verite); clip-path: polygon(32% 0, 100% 0, 100% 100%, 12% 100%); animation: droite 0.5s cubic-bezier(0.2, 1.2, 0.4, 1); justify-content: flex-end; padding-right: 5rem; }
+.tele .moitie span { font: 400 9.4rem/1 'Titan One'; -webkit-text-stroke: 0.8rem var(--encre); paint-order: stroke fill; animation: enjeu 1.8s ease-in-out infinite; }
+.tele .moitie.verite span { animation-delay: -0.9s; }
+@keyframes enjeu { 0%, 100% { transform: none; } 50% { transform: scale(1.07) rotate(-2deg); } }
+.tele .moitie, .tele .camp { background-image: radial-gradient(circle, rgba(43, 16, 54, 0.1) 26%, transparent 27%), radial-gradient(circle, rgba(43, 16, 54, 0.1) 26%, transparent 27%); background-size: 3rem 3rem; background-position: 0 0, 1.5rem 1.5rem; }
+.tele .moitie.action { left: 0; background-color: var(--action); clip-path: polygon(0 0, 87.5% 0, 67.5% 100%, 0 100%); animation: gauche 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) backwards; padding-left: 4.5rem; }
+.tele .moitie.verite { right: 0; background-color: var(--verite); clip-path: polygon(32.5% 0, 100% 0, 100% 100%, 12.5% 100%); animation: droite 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) backwards; justify-content: flex-end; padding-right: 4.5rem; }
 @keyframes gauche { 0% { transform: translateX(-100%); } }
 @keyframes droite { 0% { transform: translateX(100%); } }
-.tele .vedette { position: absolute; top: 50%; left: 50%; width: 60rem; height: 44rem; margin: -20rem 0 0 -30rem; text-align: center; }
-.tele .vedette .avatar { width: 24rem; margin: 0 auto 6rem; animation: hesite 1.8s ease-in-out infinite; }
-.tele .vedette h1 { display: inline-block; padding: 1.4rem 2.6rem 1.2rem; font-size: 3.6rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+.tele .vedette { position: absolute; top: 50%; left: 50%; width: 64rem; height: 44rem; margin: -20rem 0 0 -32rem; text-align: center; animation: surgit 0.45s 0.3s var(--rebond) backwards; }
+.tele .vedette .avatar { width: 26rem; margin: 0 auto 4.6rem; animation: hesite 1.8s ease-in-out infinite; }
+.tele .vedette h1 { padding: 1.4rem 2rem 1.2rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; box-shadow: 0 0.7rem 0 var(--encre); }
 @keyframes hesite { 0%, 100% { transform: rotate(-9deg) translateX(-1.5rem); } 50% { transform: rotate(9deg) translateX(1.5rem); } }
 
-/* Carte en bulle de BD */
-.tele .heros { position: absolute; left: 4rem; top: 15rem; width: 25rem; text-align: center; font-size: 3rem; }
-.tele .heros .avatar { animation: parle 0.9s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-.tele .heros b { display: block; margin-top: 1rem; font: 400 3rem/1.1 'Titan One'; }
-@keyframes parle { 0% { transform: scale(1.03, 0.97); } 100% { transform: scale(0.98, 1.03) rotate(1.5deg); } }
-.tele .bulle { position: absolute; left: 33rem; top: 8rem; width: 54rem; min-height: 32rem; padding: 2.6rem 3.4rem; background: #fff; border: 0.6rem solid var(--encre); border-radius: 4rem; animation: bulle 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); transform-origin: 0 60%; }
-.tele .bulle::before, .tele .bulle::after { content: ''; position: absolute; top: 15rem; left: -5rem; border: solid transparent; border-width: 1rem 5rem 4rem 0; border-right-color: var(--encre); }
-.tele .bulle::after { left: -3.4rem; top: 15.7rem; border-width: 0.6rem 3.9rem 3rem 0; border-right-color: #fff; }
+/* Carte en bulle de BD : le personnage est debout sur la scène et parle. */
+.tele .heros { position: absolute; left: 2.5rem; top: 12rem; width: 28rem; height: 40rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; animation: entre-gauche 0.5s var(--rebond); }
+@keyframes entre-gauche { 0% { transform: translateX(-32rem) rotate(-14deg); } }
+.tele .heros .avatar { width: 26rem; transform-origin: 50% 100%; animation: respire 0.9s ease-in-out infinite alternate; }
+.tele .heros > b { max-width: 28rem; margin-top: 1rem; padding: 0.8rem 1.8rem 0.5rem; font: 400 2.6rem/1.1 'Titan One'; color: #fff; background: var(--encre); border-radius: 2rem; }
+.tele .bulle { --type: var(--action); position: absolute; left: 34rem; top: 6.4rem; width: 62rem; min-height: 33rem; display: flex; flex-direction: column; background: #fff; border: 0.6rem solid var(--encre); border-radius: 3.4rem; box-shadow: 0 0.9rem 0 var(--encre); animation: bulle 0.5s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; transform-origin: 0 60%; }
+.tele .bulle.verite { --type: var(--verite); }
+.tele .bulle.duel { --type: var(--violet); }
+.tele .bulle::before, .tele .bulle::after { content: ''; position: absolute; top: 19rem; left: -5rem; border: solid transparent; border-width: 1rem 5rem 4rem 0; border-right-color: var(--encre); }
+.tele .bulle::after { left: -3.4rem; top: 19.7rem; border-width: 0.6rem 3.9rem 3rem 0; border-right-color: #fff; }
 @keyframes bulle { 0% { transform: scale(0.1) rotate(-8deg); } }
-.tele .bulle h2 { font-size: 5rem; margin-bottom: 1.4rem; }
-.tele .bulle.action h2, .tele .gage h2 { color: var(--action); }
-.tele .bulle.verite h2 { color: var(--verite); }
-.tele .bulle p { font-weight: 700; line-height: 1.22; }
-.tele .bulle .grand { font-size: 4.4rem; }
-.tele .bulle .moyen { font-size: 3.6rem; }
-.tele .bulle .petit { font-size: 3rem; }
-.tele .cible { position: absolute; right: 2.4rem; top: -4.4rem; width: 11rem; }
-.tele .bulle.duel h2 { color: #7a35c9; }
-.tele .bulle h2 { padding-right: 9rem; }
+.tele .bulle h2 { display: flex; justify-content: space-between; align-items: center; padding: 1.3rem 3rem 1rem; font-size: 3.6rem; color: #fff; background: var(--type); border-bottom: 0.6rem solid var(--encre); border-radius: 2.7rem 2.7rem 0 0; -webkit-text-stroke: 0.55rem var(--encre); paint-order: stroke fill; }
+.tele .bulle h2.tous { font-size: 3rem; white-space: nowrap; }
+.tele .bulle h2 small { padding: 0.5rem 1.4rem 0.3rem; font: 800 1.8rem/1.2 'Grandstander Variable', sans-serif; color: var(--encre); background: #fff; border-radius: 2rem; -webkit-text-stroke: 0; }
+.tele .bulle .texte { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1.6rem 3rem; }
+.tele .bulle .texte p { font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .tele .bulle .double + .double { margin-top: 1.2rem; padding-top: 1.2rem; border-top: 0.3rem dashed var(--encre); }
-.tele .pied { display: flex; align-items: center; margin-top: 1.4rem; }
+.tele .bulle .gorgees { font: 400 6.4rem/1 'Titan One'; }
+.tele .bulle > .petit { padding: 0 3rem 1.8rem; font-size: 2.2rem; }
+.tele .bulle .ou-boire { color: var(--violet); font-size: 2.6rem; font-weight: 800; }
+.tele .cible { position: absolute; right: 2.4rem; top: -3.6rem; width: 11.4rem; animation: surgit 0.4s 0.5s var(--rebond) backwards; }
+.tele .pied { display: flex; align-items: center; padding: 0 3rem 1.2rem; }
 .tele #chrono { display: flex; align-items: center; flex: none; font-size: 2.2rem; }
-.tele #chrono:empty { display: none; }
-.tele #chrono svg { width: 9rem; margin-right: 1.4rem; }
+.tele #chrono:empty, .tele .carte #note:empty { display: none; }
+.tele #chrono svg { width: 9.4rem; margin-right: 1.4rem; }
 .tele #chrono text { font-family: 'Titan One'; fill: var(--encre); }
-.tele #note { position: absolute; bottom: 4rem; left: 12rem; width: 72rem; text-align: center; font-size: 2.5rem; font-weight: 800; }
+.tele #chrono.urgent svg { animation: urgent 0.5s ease-in-out infinite alternate; }
+@keyframes urgent { 100% { transform: scale(1.18) rotate(5deg); } }
+.tele #note { position: absolute; top: 20.5rem; left: 8rem; width: 84rem; text-align: center; font-size: 2.5rem; font-weight: 800; color: var(--texte); }
 .tele .carte #note { position: static; width: auto; flex: 1; font-size: 2.2rem; line-height: 1.2; text-align: left; color: #c42617; }
-.tele .carte #note:empty { display: none; }
-@keyframes tremble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 
-/* Vote */
-.tele .vote, .tele .verdict, .tele .recap { text-align: center; }
-.tele .vote .rappel { position: absolute; top: 8rem; left: 15rem; width: 70rem; font-size: 2.1rem; }
-.tele .vote h1 { position: absolute; top: 14rem; left: 8rem; width: 84rem; font-size: 5rem; }
-.tele #urne { position: absolute; top: 27rem; left: 6rem; width: 88rem; display: flex; justify-content: center; }
-.tele #urne .perso { width: 12.4rem; padding: 0 0.6rem; }
-.tele #urne .geant { width: 18rem; }
-.tele #urne em { font-style: normal; font-size: 1.6rem; }
-.tele .pense .avatar { opacity: 0.55; animation: hesite 1.6s ease-in-out infinite; }
-.tele .pret .avatar { animation: saute 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-.tele .tampon { display: inline-block; margin-top: 13rem; padding: 2rem 4rem 1.6rem; font: 400 9rem/1 'Titan One'; background: #fff; border: 1rem solid; border-radius: 2rem; transform: rotate(-5deg); animation: tampon 0.35s cubic-bezier(0.5, 0, 0.9, 0.6); }
+/* Vote, désignation, peine */
+.tele .vote, .tele .verdict, .tele .recap { text-align: center; color: var(--texte); }
+.tele .vote .rappel { position: absolute; top: 7.4rem; left: 15rem; width: 70rem; font-size: 2.3rem; text-wrap: balance; }
+.tele .vote h1 { position: absolute; top: 13rem; left: 8rem; width: 84rem; }
+.tele #urne { position: absolute; bottom: 3.4rem; left: 3rem; width: 83rem; display: flex; justify-content: center; align-items: flex-end; }
+.tele #urne .perso { flex: 0 1 15rem; min-width: 0; padding: 0 0.6rem; font-size: 2.1rem; }
+.tele #urne .perso .avatar { max-width: 13rem; margin: 0 auto; }
+.tele #urne .geant { width: 20rem; margin-left: 6rem; }
+.tele .pense .avatar { opacity: 0.6; animation: hesite-peu 1.6s ease-in-out infinite; }
+@keyframes hesite-peu { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.tele .pret .avatar { animation: saute 0.5s var(--rebond); }
+.tele .coche { position: absolute; right: 4%; top: -6%; width: 34%; animation: surgit 0.35s 0.1s var(--rebond) backwards; }
+.tele #urne .perso .coche { right: 8%; }
+.tele .peines { position: absolute; bottom: 3.4rem; left: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
+.tele .peines .avatar { width: 21rem; margin: 0 3rem; }
+.tele .peines b { width: 24rem; padding: 2.4rem 1rem 2rem; font: 400 3.6rem/1.1 'Titan One'; color: var(--encre); background: var(--jaune); border: 0.6rem solid var(--encre); border-radius: 2rem; box-shadow: 0 0.8rem 0 var(--encre); transform: rotate(-4deg); }
+.tele .peines b:last-child { background: #fff; transform: rotate(4deg); }
+.tele .tampon { display: inline-block; padding: 2rem 4rem 1.6rem; font: 400 9.6rem/1 'Titan One'; background: #fff; border: 1rem solid; border-radius: 2rem; transform: rotate(-5deg); animation: tampon 0.35s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+.tele .verdict .tampon { margin-top: 10rem; }
 .tele .tampon.oui { color: #12834f; }
 .tele .tampon.non { color: #d32718; }
 @keyframes tampon { 0% { transform: rotate(8deg) scale(4); opacity: 0; } }
-.tele .camps { display: flex; justify-content: center; margin-top: 4rem; font: 400 3rem/1 'Titan One'; }
-.tele .camps > div { width: 36rem; }
+.tele .camps { position: absolute; bottom: 3.4rem; left: 0; width: 100%; display: flex; justify-content: center; align-items: flex-end; font: 400 3.4rem/1 'Titan One'; }
+.tele .camps > div { width: 31rem; }
+.tele .camps > div:first-child { margin-right: 18rem; }
 .tele .camps b { font-weight: 400; }
-.tele .camps span { display: flex; justify-content: center; margin-top: 1rem; }
-.tele .camps .avatar { width: 7rem; margin: 0 0.3rem; }
+.tele .camps span { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1rem; }
+.tele .camps .avatar { width: 8.4rem; margin: 0.2rem 0.5rem; }
+.tele .sort-de { position: absolute; bottom: 3.4rem; left: 50%; width: 17rem; margin-left: -8.5rem; }
 
-/* Récap */
-.tele .recap h1 { margin-top: 4.6rem; font-size: 6rem; }
-.tele .bilan { margin-top: 0.4rem; font-size: 2.2rem; }
-.tele .titres { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; width: 82rem; height: 40rem; margin: 0.6rem auto 0; }
-.tele .titre { width: 19.5rem; margin: 0.5rem; padding: 1rem 0.6rem; background: #fff; border: 0.4rem solid var(--encre); border-radius: 2rem; animation: saute 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
-.tele .titre .avatar { width: 8.4rem; margin: 0 auto; }
-.tele .titre b, .tele .titre em { display: block; font-style: normal; font-size: 1.6rem; }
-.tele .titre strong { display: block; margin: 0.2rem 0; font: 400 2rem/1.1 'Titan One'; }
-.tele .n2 .titre, .tele .n3 .titre, .tele .n4 .titre { width: 25rem; padding: 2rem 1rem; }
-.tele .n4 { width: 60rem; }
-.tele .n4 .titre { padding: 0.6rem; }
-.tele .n2 .avatar, .tele .n3 .avatar { width: 16rem; }
-
-/* Surprises et humeurs */
-.tele .surprise { text-align: center; }
-.tele .annonce { margin-top: 6.4rem; font-size: 3rem; font-weight: 800; }
-.tele .surprise .tampon { margin-top: 1rem; color: #7a35c9; font-size: 7.6rem; }
-.tele .troupe { display: flex; justify-content: center; align-items: flex-end; height: 18rem; margin: 2.4rem 0 1.4rem; }
-.tele .troupe .avatar { width: 10rem; margin: 0 0.6rem; }
-.tele .t1 .avatar, .tele .t2 .avatar { width: 17rem; margin: 0 2rem; }
-.tele .surprise h1 { width: 74rem; margin: 0 auto; font-size: 3.2rem; }
+/* Surprise : le décor entier explose en violet. */
+.tele .surprise { text-align: center; color: #fff; }
+.tele .surprise::before { content: ''; position: absolute; top: 50%; left: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; border-radius: 50%; background: repeating-conic-gradient(from 0deg at 50% 50%, #7a35c9 0 10deg, #8d47dd 10deg 20deg); animation: explose 0.6s cubic-bezier(0.3, 0, 0.3, 1); }
+@keyframes explose { 0% { transform: scale(0); } }
+.tele .surprise > * { position: relative; }
+.tele .annonce { padding-top: 6.4rem; font: 400 3.8rem/1.1 'Titan One'; }
+.tele .surprise .tampon { margin-top: 1.4rem; color: var(--violet); border-color: var(--jaune); animation-delay: 0.35s; }
+.tele .surprise h1 { width: 92rem; margin: 1.8rem auto 0; animation: surgit 0.4s 0.8s var(--rebond) backwards; }
+.tele .troupe { position: absolute !important; bottom: 3.4rem; left: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
+.tele .troupe .avatar { width: 12rem; margin: 0 0.8rem; }
+.tele .t1 .avatar, .tele .t2 .avatar { width: 17.5rem; margin: 0 2.4rem; }
+.tele .vs { font: 400 7rem/1 'Titan One'; color: var(--jaune); -webkit-text-stroke: 0.7rem var(--encre); paint-order: stroke fill; }
 .tele .foule { display: flex; flex-wrap: wrap; justify-content: center; }
-.tele .foule .avatar { width: 7.6rem; margin: 0.2rem; }
-.tele .sort { position: absolute; bottom: 3rem; left: 50%; width: 14rem; margin-left: -7rem; }
-.tele .petit.avatar { width: 13rem; margin: -6rem 0 1.4rem; }
-.tele .ecran .avatar.danse, .tele #reactions .danse { animation: danse 0.7s ease-in-out infinite; transform-origin: 50% 100%; }
-.tele .ecran .avatar.tremble { animation: tremble 0.25s linear infinite; }
-@keyframes danse { 0%, 100% { transform: rotate(-9deg); } 25%, 75% { transform: translateY(-9%) scale(0.96, 1.05); } 50% { transform: rotate(9deg); } }
-.tele .h-rire .oeil, .tele .h-pleure .oeil, .tele .h-choc .oeil, .tele .h-amour .oeil { display: none; }
-.tele .larme { animation: larme 1.1s ease-in infinite; }
-@keyframes larme { 0% { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
-.tele .coeur { transform-box: fill-box; transform-origin: center; animation: coeur 0.6s ease-in-out infinite alternate; }
-@keyframes coeur { 100% { transform: scale(1.25); } }
-.tele #monde .avatar .oeil { transform-box: fill-box; }
-.tele.fige .avatar, .tele.fige .avatar * { animation: none !important; }
+.tele .foule .avatar { width: var(--t); margin: 0.3rem 0.5rem; }
+
+/* Récap : tailles en em, calculées selon le nombre de joueurs. */
+.tele .recap h1 { padding-top: 4.4rem; font-size: 5.4rem; }
+.tele .bilan { margin-top: 0.4rem; font-size: 2.4rem; }
+.tele .titres { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; width: 98rem; height: 43rem; margin: 0.4rem auto 0; }
+.tele .titre { margin: 0.6rem; padding-bottom: 0.8em; color: var(--encre); background: #fff; border: 0.45rem solid var(--encre); border-radius: 2rem; box-shadow: 0 0.7rem 0 var(--encre); overflow: hidden; animation: distribue 0.55s var(--rebond) backwards; }
+@keyframes distribue { 0% { transform: translateY(50rem) rotate(25deg); } }
+.tele .portrait { padding: 0.9em 0 0.5em; border-bottom: 0.45rem solid var(--encre); }
+.tele .portrait .avatar { width: 7.6em; margin: 0 auto; }
+.tele .titre b, .tele .titre em { display: block; padding: 0 0.5em; font-style: normal; font-size: 1.7em; line-height: 1.2; text-wrap: balance; }
+.tele .titre b { margin-top: 0.4em; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tele .titre strong { display: block; margin: 0.1em 0.2em; font: 400 2.3em/1.05 'Titan One'; color: var(--violet); text-wrap: balance; }
 
 /* Réactions */
+.tele #reactions { z-index: 7; }
 .tele #reactions div { position: absolute; bottom: 0; width: 9rem; animation: monte 2.6s ease-out forwards; }
 .tele #reactions i { font-style: normal; font-size: 6.4rem; line-height: 1; }
 .tele #reactions .avatar { width: 6rem; margin-top: -1.6rem; }
 @keyframes monte { 0% { transform: translateY(100%) scale(0.4); } 25% { transform: translateY(-14rem) scale(1.15); } 80% { opacity: 1; } 100% { transform: translateY(-32rem) rotate(10deg); opacity: 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .tele *, .tele *::before { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
-  .tele #reactions div { animation-duration: 2.6s !important; }
-}
-.tele .bulle h2.tous, .tele .bulle h2.duo { font-size: 3.4rem; }
-
 /* Tu préfères */
-.tele .preferes .moitie { padding: 0; }
-.tele .preferes .moitie p { width: 35rem; max-height: 30rem; font: 400 3.9rem/1.12 'Titan One'; text-align: center; -webkit-text-stroke: 0.7rem var(--encre); paint-order: stroke fill; }
-.tele .preferes .action p { margin-left: 4rem; }
-.tele .preferes .verite p { margin-right: 4rem; }
+.tele .preferes .moitie { padding: 3rem 0 0; }
+.tele .preferes .moitie p { width: 40rem; font-family: 'Titan One'; font-weight: 400; line-height: 1.12; text-align: center; text-wrap: balance; -webkit-text-stroke: 0.7rem var(--encre); paint-order: stroke fill; animation: surgit 0.45s 0.35s var(--rebond) backwards; }
+.tele .preferes .action p { margin-left: 2.6rem; }
+.tele .preferes .verite p { margin-right: 2.6rem; animation-delay: 0.6s; }
 .tele .titre-tp { position: absolute; top: 6.4rem; width: 100%; text-align: center; }
-.tele .titre-tp h1, .tele .mot h1 { display: inline-block; padding: 1rem 2.4rem 0.8rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
+.tele .titre-tp h1, .tele .mot h1 { display: inline-block; padding: 1rem 2.4rem 0.8rem; background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; box-shadow: 0 0.7rem 0 var(--encre); }
 .tele .titre-tp h1 { font-size: 4rem; }
-.tele .ou { position: absolute; top: 50%; left: 50%; width: 9rem; height: 9rem; margin: -4.5rem 0 0 -4.5rem; font: 400 3.6rem/7.6rem 'Titan One'; text-align: center; background: var(--jaune); border: 0.6rem solid var(--encre); border-radius: 50%; }
-.tele .preferes #chrono { position: absolute; left: 3rem; bottom: 2.5rem; }
-.tele .jury { position: absolute; bottom: 2.5rem; width: 100%; display: flex; justify-content: center; }
-.tele .jury div { width: 7rem; margin: 0 0.5rem; }
-.tele .jury .absent { opacity: 0.2; }
+.tele .ou { position: absolute; top: 50%; left: 50%; width: 9rem; height: 9rem; margin: -4.5rem 0 0 -4.5rem; font: 400 3.6rem/7.6rem 'Titan One'; text-align: center; background: var(--jaune); border: 0.6rem solid var(--encre); border-radius: 50%; animation: surgit 0.45s 0.5s var(--rebond) backwards; }
+.tele .preferes #chrono, .tele .qui #chrono { position: absolute; left: 3rem; bottom: 2.5rem; }
+.tele .jury { position: absolute; bottom: 2.6rem; left: 13.5rem; right: 12rem; display: flex; justify-content: center; }
+.tele .jury div { position: relative; flex: 0 1 8.4rem; min-width: 0; margin: 0 0.5rem; }
+.tele .jury .absent { opacity: 0.25; }
 .tele .resultat { display: flex; }
-.tele .camp { position: relative; height: 100%; padding: 8rem 1.6rem 0; color: #fff; text-align: center; animation: camp 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
-.tele .camp.a { background: var(--action); border-right: 0.6rem solid var(--encre); }
-.tele .camp.b { background: var(--verite); }
+.tele .camp { position: relative; height: 100%; padding: 8rem 1.6rem 0; color: #fff; text-align: center; overflow: hidden; animation: camp 0.9s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.tele .camp.a { background-color: var(--action); border-right: 0.6rem solid var(--encre); }
+.tele .camp.b { background-color: var(--verite); }
 @keyframes camp { 0% { width: 50%; } }
-.tele .camp strong { display: block; font: 400 8rem/1 'Titan One'; -webkit-text-stroke: 0.9rem var(--encre); paint-order: stroke fill; }
-.tele .camp p { margin: 1rem auto 0; max-width: 44rem; font-size: 2.5rem; font-weight: 800; line-height: 1.15; text-shadow: 0 0.15rem 0 var(--encre); }
-.tele .supporters { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1.6rem; }
-.tele .supporters .avatar { width: 8.4rem; margin: 0.3rem; }
-.tele .mot { position: absolute; bottom: 3rem; left: 12%; width: 76%; text-align: center; }
-.tele .mot h1 { font-size: 3.2rem; }
-.tele .bulle .ou-boire { margin-top: 1.4rem; color: #7a35c9; }
-.tele .gage .bulle h2 { padding-right: 0; }
+.tele .camp strong { display: block; font: 400 9.4rem/1 'Titan One'; -webkit-text-stroke: 0.9rem var(--encre); paint-order: stroke fill; }
+.tele .camp > p { margin: 1rem auto 0; max-width: 50rem; font-size: 2.8rem; font-weight: 800; line-height: 1.15; text-wrap: balance; text-shadow: 0 0.15rem 0 var(--encre); }
+.tele .supporters { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1.6rem; animation: surgit 0.4s 0.7s var(--rebond) backwards; }
+.tele .supporters .avatar { width: var(--t); margin: 0.4rem 0.6rem; }
+.tele .mot { position: absolute; bottom: 3rem; left: 13rem; right: 13rem; text-align: center; animation: surgit 0.45s 1.1s var(--rebond) backwards; }
+.tele .mot h1 { font-size: 3.4rem; color: var(--encre); }
+
+/* Plein écran plus haut que du 16:9 : on garde les marges du cadre. */
+.tele .choix .titre-tp { top: calc(50vh - 28.125rem + 6.4rem); }
+.tele .choix .phrase { top: calc(50vh - 28.125rem + 6.2rem); }
+.tele .choix .jury, .tele .choix #chrono { bottom: calc(50vh - 28.125rem + 2.6rem); }
+.tele .choix .mot { bottom: calc(50vh - 28.125rem + 3rem); }
+.tele .choix .camp { padding-top: calc(50vh - 28.125rem + 8rem); }
+.tele .choix.aveux .camp { padding-top: calc(50vh - 28.125rem + 16.4rem); }
 
 /* Qui est le plus susceptible */
-.tele .qui, .tele .elus { text-align: center; }
-.tele .qui .annonce { margin-top: 7rem; font-size: 3.4rem; }
-.tele .affiche { display: flex; align-items: center; justify-content: center; width: 84rem; min-height: 19rem; margin: 1.4rem auto 0; padding: 2rem 4rem; background: #fff; border: 0.7rem solid var(--encre); border-radius: 3rem; box-shadow: 0 1rem 0 var(--encre); transform: rotate(-1.2deg); animation: bulle 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); transform-origin: 50% 50%; }
-.tele .affiche h1 { font-size: 5.6rem; color: #7a35c9; }
-.tele .affiche h1.long { font-size: 4.5rem; }
-.tele .qui #chrono { position: absolute; left: 3rem; bottom: 2.5rem; }
-.tele .qui .jury { bottom: 7.4rem; }
-.tele .qui .consigne { position: absolute; bottom: 3rem; width: 100%; font-size: 2.2rem; font-weight: 800; }
-.tele .elus .rappel { position: absolute; top: 6.6rem; left: 10rem; width: 80rem; font-size: 2.5rem; font-weight: 800; }
-.tele .podium { position: absolute; top: 11rem; left: 5rem; width: 82rem; height: 36rem; display: flex; justify-content: center; align-items: flex-end; }
-.tele .colonne { flex: 0 1 11rem; min-width: 0; margin: 0 0.5rem; }
-.tele .colonne .avatar { width: 7rem; margin: 0 auto; }
-.tele .elue > .avatar { width: 8.6rem; }
-.tele .couronne { display: block; width: 5rem; margin: 0 auto 0.2rem; animation: saute 0.6s 1s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
-.tele .barre { border: 0.45rem solid var(--encre); border-radius: 1.2rem 1.2rem 0 0; transform-origin: 50% 100%; animation: pousse 1s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; overflow: hidden; }
+.tele .qui, .tele .elus { text-align: center; color: var(--texte); }
+.tele .qui .annonce { padding-top: 7rem; }
+.tele .affiche { display: flex; align-items: center; justify-content: center; width: 88rem; min-height: 23rem; margin: 1.6rem auto 0; padding: 1.6rem 4rem; background: #fff; border: 0.7rem solid var(--encre); border-radius: 3rem; box-shadow: 0 1rem 0 var(--encre); transform: rotate(-1.2deg); animation: bulle 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.tele .affiche h1 { width: 100%; color: var(--violet); }
+.tele .qui .jury { bottom: 6rem; }
+.tele .qui .consigne { position: absolute; bottom: 2rem; width: 100%; font-size: 2.3rem; font-weight: 800; }
+.tele .elus .rappel { position: absolute; top: 6.4rem; left: 10rem; width: 80rem; font-size: 2.8rem; font-weight: 800; text-wrap: balance; }
+.tele .podium { position: absolute; bottom: 9.4rem; left: 5rem; width: 82rem; display: flex; justify-content: center; align-items: flex-end; }
+.tele .colonne { flex: 0 1 12.4rem; min-width: 0; margin: 0 0.5rem; }
+.tele .colonne .avatar { width: 8rem; margin: 0 auto; }
+.tele .elue > .avatar { width: 10rem; }
+.tele .couronne { display: block; width: 5.6rem; margin: 0 auto 0.2rem; animation: couronne 0.6s 1s cubic-bezier(0.5, 0, 0.6, 1.5) backwards; }
+@keyframes couronne { 0% { transform: translateY(-26rem) rotate(-60deg); } }
+.tele .barre { border: 0.45rem solid var(--encre); border-radius: 1.2rem 1.2rem 0 0; animation: pousse 1s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; overflow: hidden; color: var(--encre); background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.35) 22%, transparent 22%); }
 @keyframes pousse { 0% { height: 1.6rem; } }
-.tele .barre strong { display: block; padding-top: 0.6rem; font: 400 3.4rem/1 'Titan One'; }
-.tele .colonne b { display: block; margin-top: 0.4rem; font-size: 1.7rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tele .electeurs { display: flex; flex-wrap: wrap; justify-content: center; height: 5.6rem; align-content: flex-start; }
+.tele .barre strong { display: block; padding-top: 0.6rem; font: 400 3.8rem/1 'Titan One'; }
+.tele .colonne b { display: block; margin-top: 0.4rem; font-size: 1.9rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tele .electeurs { display: flex; flex-wrap: wrap; justify-content: center; height: 5.6rem; align-content: flex-start; animation: surgit 0.4s 1.2s var(--rebond) backwards; }
 .tele .electeurs .avatar { width: 2.6rem; margin: 0.1rem; }
-.tele .elus .mot { left: 5%; width: 82%; bottom: 2.4rem; }
-[data-niveau='2'].tele .qui, [data-niveau='2'].tele .elus > .rappel, [data-niveau='2'].tele .colonne b { color: #fff; }
-[data-niveau='2'].tele .elus .mot { color: var(--encre); }
+.tele .elus .mot { left: 4rem; right: 14rem; bottom: 2rem; }
 
 /* Je n'ai jamais */
-.tele .aveux .camp { padding-top: 16rem; }
-.tele .camp.coupables { background: #7a35c9; border-right: 0.6rem solid var(--encre); }
-.tele .camp.innocents { background: #15995c; }
-.tele .aveux .camp strong { font-size: 6rem; }
-.tele .aveux .camp p { margin-top: 0.4rem; }
-.tele .aveux .supporters { margin-top: 0.8rem; }
-.tele .phrase { position: absolute; top: 6.2rem; left: 3%; width: 94%; text-align: center; }
-.tele .phrase p { display: inline-block; padding: 1rem 2.4rem 0.8rem; font-size: 2.7rem; font-weight: 800; line-height: 1.15; color: var(--encre); background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; }
-.tele .aveu { width: 8.2rem; margin: 0.1rem; font-size: 1.4rem; }
-.tele .aveu .avatar { width: 6.4rem; margin: 0 auto; }
+.tele .aveux .camp { padding-top: 16.4rem; }
+.tele .camp.coupables { background-color: var(--violet); border-right: 0.6rem solid var(--encre); }
+.tele .camp.innocents { background-color: #15995c; }
+.tele .aveux .camp strong { font-size: 7rem; }
+.tele .aveux .camp > p { margin-top: 0.4rem; }
+.tele .aveux .supporters { margin-top: 0.6rem; }
+.tele .phrase { position: absolute; top: 6.2rem; left: 50%; width: 92rem; margin-left: -46rem; text-align: center; }
+.tele .phrase p { display: inline-block; max-width: 100%; padding: 1rem 2.4rem 0.8rem; font-weight: 800; line-height: 1.15; color: var(--encre); background: #fff; border: 0.5rem solid var(--encre); border-radius: 2rem; box-shadow: 0 0.7rem 0 var(--encre); text-wrap: balance; }
+.tele .aveu { width: calc(var(--t) + 0.8rem); margin: 0.1rem 0.2rem; font-size: 1.6rem; line-height: 1.2; }
+.tele .supporters .aveu .avatar { width: calc(var(--t) - 0.6rem); margin: 0 auto; }
 .tele .aveu b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-.tele .vies { display: flex; justify-content: center; align-items: center; font: 400 1.7rem/1 'Titan One'; }
-.tele .vies svg { width: 1.9rem; margin-right: 0.4rem; }
+.tele .vies { display: flex; justify-content: center; align-items: center; font: 400 1.9rem/1 'Titan One'; }
+.tele .vies svg { width: 2.1rem; margin-right: 0.4rem; }
 .tele .mot small { display: block; margin-top: 0.3rem; font: 700 2rem/1.2 'Grandstander Variable', sans-serif; }
 .tele .aveux .mot { bottom: 2.4rem; }
 
 /* Grande tablée : de 9 à 12 joueurs (le salon passe à 12 places dès le huitième) */
-.tele .places12 #monde { grid-gap: 0.8rem; }
-.tele .places12 #monde .perso { height: 11.2rem; font-size: 1.7rem; }
-.tele .places12 #monde .avatar { width: 8.4rem; }
-.tele .places12 .vide i { width: 7.4rem; height: 7.4rem; }
-.tele .tablee #urne { flex-wrap: wrap; }
-.tele .tablee #urne .perso { width: 14.4rem; font-size: 1.7rem; }
-.tele .tablee #urne .perso .avatar { width: 6.6rem; margin: 0 auto; }
-.tele .tablee #urne .perso b { margin-top: 0; }
-.tele .tablee #urne em { font-size: 1.4rem; }
-.tele .tablee .camps span { flex-wrap: wrap; }
-.tele .tablee .camps .avatar { width: 5.2rem; }
-.tele .tablee .jury div { width: 5.5rem; margin: 0 0.3rem; }
-.tele .tablee .supporters .avatar { width: 6.2rem; }
-.tele .tablee .aveu { width: 7.4rem; font-size: 1.3rem; }
-.tele .tablee .aveu .avatar { width: 5rem; margin: 0 auto; }
-.tele .tablee .colonne { margin: 0 0.25rem; }
-.tele .tablee .colonne .avatar { width: 5.2rem; }
-.tele .tablee .elue > .avatar { width: 6.2rem; }
-.tele .tablee .colonne b { font-size: 1.4rem; }
-.tele .tablee .electeurs { height: 8.4rem; }
-.tele .tablee .electeurs .avatar { width: 1.85rem; margin: 0.08rem; }
-.tele .tablee .troupe:not(.t2):not(.t1) .avatar { width: 6.8rem; margin: 0 0.4rem; }
-.tele .tablee .titres { width: 97rem; }
-.tele .tablee .titre { width: 15rem; }
-.tele .tablee .titre .avatar { width: 6.8rem; }
-.tele .tablee .titre strong { font-size: 1.8rem; }
-.tele .tablee .titre em { font-size: 1.4rem; }
-.tele .places12 .salle { top: 4rem; }
-.tele .places12 #monde .perso { height: 10.6rem; }
+.tele .places12 #monde { grid-gap: 0.4rem; }
+.tele .places12 #monde .perso { height: 10.4rem; font-size: 1.7rem; }
 .tele .places12 #monde .avatar { width: 8rem; }
-.tele .places12 #consigne { margin-top: 0.8rem; font-size: 2rem; }
-.tele .places12 #regles { margin-top: 0.4rem; }
-.tele .places12 #regles span { margin: 0.25rem; padding: 0.5rem 1.1rem 0.3rem; font-size: 1.35rem; }
-.tele .tablee .camps { margin-top: 2.4rem; }
-.tele .tablee .camps span { padding: 0 2rem; }
-.tele .tablee .sort { width: 10rem; margin-left: -5rem; bottom: 2rem; }
+.tele .places12 #monde b { margin-top: 0.1rem; }
+.tele .places12 .vide i { width: 7rem; height: 7rem; }
+.tele .places12 #consigne { margin-top: 0.4rem; font-size: 2rem; }
+.tele .places12 #programme { margin-top: 0.8rem; padding: 0.8rem 1.4rem; }
+.tele .places12 #jeu .icone { width: 5.4rem; }
+.tele .places12 #regles span { font-size: 1.4rem; }
+.tele .tablee #urne { flex-wrap: wrap; bottom: 2rem; }
+.tele .tablee #urne .perso { flex: none; width: 13.6rem; font-size: 1.8rem; }
+.tele .tablee #urne .perso .avatar { width: 8.4rem; }
+.tele .tablee #urne .perso .coche { right: 16%; width: 26%; }
+.tele .tablee #urne .perso b { margin: 0 0 0.4rem; }
+.tele .tablee .camps .avatar { width: 6rem; }
+.tele .tablee .jury div { margin: 0 0.3rem; }
+.tele .tablee .aveu { font-size: 1.4rem; }
+.tele .tablee .colonne { margin: 0 0.25rem; }
+.tele .tablee .colonne .avatar { width: 5.6rem; }
+.tele .tablee .elue > .avatar { width: 6.4rem; }
+.tele .tablee .colonne b { font-size: 1.4rem; }
+.tele .tablee .electeurs .avatar { width: 1.85rem; margin: 0.08rem; }
+.tele .tablee .troupe:not(.t2):not(.t1) { width: 88rem; }
+.tele .tablee .troupe:not(.t2):not(.t1) .avatar { width: 6.6rem; margin: 0 0.3rem; }
+
+/* « Personnages animés » coupé dans les réglages : plus rien ne tourne en continu. */
+.tele.fige .avatar, .tele.fige .avatar *, .tele.fige #fond i, .tele.fige .logo, .tele.fige .moitie span, .tele.fige .ampoules { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tele *, .tele *::before { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+  .tele #reactions div { animation-duration: 2.6s !important; }
+}

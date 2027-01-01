@@ -35,6 +35,7 @@ function note(freq, t = 0, duree = 0.15, type = 'triangle', vol = 0.4, vers) {
 
 export const sons = {
   tic: () => note(900, 0, 0.04, 'square', 0.15),
+  rideau: () => (note(180, 0, 0.35, 'sawtooth', 0.12, 1200), note(1200, 0.35, 0.35, 'sawtooth', 0.1, 200)),
   pop: () => note(300, 0, 0.14, 'sine', 0.6, 900),
   arrivee: () => [523, 659, 784].forEach((f, i) => note(f, i * 0.08)),
   depart: () => note(500, 0, 0.3, 'triangle', 0.4, 150),

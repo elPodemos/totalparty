@@ -32,7 +32,8 @@ Ouvre l'adresse `http://localhost:5173` sur le PC : c'est l'écran de la télé.
 - Réglages de l'hôte et valeurs de départ : `REGLAGES` dans `src/engine.js`
 - Règles : `src/engine.js` (tests : `npm test`)
 - Personnages : `src/avatars.js`
-- Écrans : `src/tele.js` et `src/tel.js`
+- Écrans : `src/tele.js` et `src/tel.js` (styles dans les `.css` du même nom, communs dans `src/style.css`)
+- Icônes des jeux et confettis : `src/icones.js`, `src/confettis.js`
 - Réseau : `src/net/` (Firebase en ligne, `relais-plugin.js` en local)
 
 La télé fait autorité : elle reçoit les actions des téléphones, applique les règles et renvoie l'état.

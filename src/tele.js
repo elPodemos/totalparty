@@ -4,7 +4,9 @@ import { aGarder, ames, applique, attendus, choisisseur, etatPublic, joueur, JEU
 import { NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { avatar, couleur, dessin } from './avatars.js'
 import { coupe, debloque, sonActif, sons } from './son.js'
-import { esc, garde, lis, resteAllume } from './outils.js'
+import { confettis as lanceConfettis } from './confettis.js'
+import { COCHE, COEUR, JEU } from './icones.js'
+import { esc, garde, lis, resteAllume, typo } from './outils.js'
 
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 const DUREE_SPIN = 4800
@@ -33,20 +35,23 @@ export async function lanceTele(racine) {
   app = racine
   document.body.className = 'tele'
   app.innerHTML = `
-    <div id="fond"></div>
+    <div id="fond"><i></i></div>
     <div id="cadre">
+      <div id="sol"></div>
       <div id="bandeau"></div>
       <div id="scene"><p class="attente">Connexion…</p></div>
       <div id="coin"></div>
       <button id="son">Active le son : clique ou appuie sur OK</button>
     </div>
     <div id="reactions"></div>
+    <div id="rideau"><i></i><i></i><i></i></div>
     <canvas id="confettis"></canvas>`
   const taille = () => {
     document.documentElement.style.fontSize = Math.min(innerWidth / 100, innerHeight / 56.25) + 'px'
   }
   taille()
   addEventListener('resize', taille)
+  document.fonts?.ready.then(() => ajuste(app)) // les mesures changent quand les polices arrivent
   resteAllume()
   const premier = async () => {
     await debloque()
@@ -151,6 +156,7 @@ function programme() {
 /* ---------- Affichage ---------- */
 
 function pose(sel, html) {
+  html = typo(html)
   const el = $(sel)
   if (el && el.dataset.h !== html) {
     el.innerHTML = html
@@ -167,16 +173,88 @@ function affiche() {
   const e = ECRANS[g.phase]()
   if (e.cle !== cleEcran) {
     cleEcran = e.cle
-    $('#scene').innerHTML = `<section class="ecran ${e.classe}">${e.html}</section>`
+    change(e)
   }
   for (const [sel, html] of Object.entries(e.parts ?? {})) pose(sel, html)
   e.apres?.()
   bandeau()
-  pose('#coin', ['lobby', 'recap'].includes(g.phase) ? '' : `${qr()}<b>${g.code}</b>`)
 }
 
+// Bandeau et QR code changent quand le rideau est fermé, jamais par-dessus l'ancien écran.
+let rideauFerme = 0
 function bandeau() {
   if (!g) return
+  const reste = rideauFerme - Date.now()
+  if (reste > 0) return void setTimeout(bandeau, reste + 5)
+  pose('#coin', ['lobby', 'recap'].includes(g.phase) ? '' : `${qr()}<b>${g.code}</b>`)
+  enTete()
+}
+
+// L'ancien écran s'efface, puis le nouveau entre en scène. Le rideau passe aux grands moments.
+let phaseAvant = ''
+function change({ classe, html }) {
+  const scene = $('#scene')
+  const vieux = scene.querySelector('.ecran:not(.sort)')
+  const grand = vieux && phaseAvant !== g.phase && (['lobby', 'recap'].includes(g.phase) || phaseAvant === 'lobby')
+  phaseAvant = g.phase
+  scene.querySelectorAll('.sort, .attente').forEach((x) => x.remove())
+  const neuf = document.createElement('section')
+  neuf.className = `ecran ${classe}`
+  neuf.innerHTML = typo(html)
+  // Le neuf passe devant dans le document : les identifiants en double désignent toujours lui.
+  scene.insertBefore(neuf, scene.firstChild)
+  ajuste(neuf)
+  if (!vieux || calme || !g.animations) {
+    vieux?.remove()
+    return compte(neuf, 0)
+  }
+  const pause = grand ? 430 : 150
+  neuf.classList.add('coulisses')
+  vieux.classList.add('sort', ...(grand ? ['reste'] : []))
+  if (grand) {
+    const r = $('#rideau')
+    r.className = ''
+    void r.offsetWidth // relance l'animation
+    r.className = 'traverse'
+    sons.rideau()
+    rideauFerme = Date.now() + pause
+    setTimeout(() => (r.className = ''), 1000)
+  }
+  setTimeout(() => {
+    vieux.remove()
+    neuf.classList.remove('coulisses')
+  }, pause)
+  compte(neuf, pause)
+}
+
+// data-max : taille de texte idéale, data-h : hauteur à ne pas dépasser, en rem.
+function ajuste(zone) {
+  const rem = parseFloat(document.documentElement.style.fontSize)
+  zone.querySelectorAll('[data-max]').forEach((el) => {
+    for (let t = +el.dataset.max; t >= 1.8; t -= 0.2) {
+      el.style.fontSize = t.toFixed(1) + 'rem'
+      if (el.offsetHeight <= el.dataset.h * rem && el.scrollWidth <= el.clientWidth + 1) break
+    }
+  })
+}
+
+// Les nombres data-n montent depuis zéro.
+function compte(zone, pause) {
+  if (calme) return
+  zone.querySelectorAll('[data-n]').forEach((el) => {
+    const n = +el.dataset.n
+    el.textContent = 0
+    const t0 = performance.now() + pause
+    const pas = (t) => {
+      const x = Math.min(1, Math.max(0, (t - t0) / 1000))
+      el.textContent = Math.round(n * (1 - Math.pow(1 - x, 3)))
+      if (x < 1 && el.isConnected) requestAnimationFrame(pas)
+    }
+    requestAnimationFrame(pas)
+  })
+}
+
+function enTete() {
   let h = ''
   if (!['lobby', 'recap'].includes(g.phase)) {
     const reste = Math.ceil((g.duree * 60000 - (Date.now() - g.debut)) / 60000)
@@ -197,7 +275,6 @@ function qr() {
   return `<svg class="qr" viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR code pour rejoindre"><path fill="#fff" d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z"/><path fill="#2B1036" d="${d}"/></svg>`
 }
 
-const taille = (t) => (t.length < 60 ? 'grand' : t.length < 110 ? 'moyen' : 'petit')
 const TYPE = { action: 'Action', verite: 'Vérité', duel: 'Duel' }
 const SPECIAL = { tous: ' pour tout le monde', duo: ' en duo' }
 
@@ -227,20 +304,26 @@ function humeur() {
 
 function bulle() {
   const c = g.carte
+  const theme = THEMES.find((t) => t.id === c.theme)?.nom
   return `<div class="bulle ${c.type}">
-    <h2 class="${c.special ?? ''}">${TYPE[c.type]}${SPECIAL[c.special] ?? ''}</h2>
-    <p class="${taille(c.texte)}">${esc(c.texte)}</p>
+    <h2 class="${c.special ?? ''}">${TYPE[c.type]}${SPECIAL[c.special] ?? ''}${theme && !c.cible ? `<small>${theme}</small>` : ''}</h2>
+    <div class="texte"><p data-max="5" data-h="${c.sec || c.special === 'duel' ? 16 : 22}">${esc(c.texte)}</p></div>
     ${c.cible ? `<div class="cible">${avatar(joueur(g, c.cible).avatar, '', c.theme === 'amour' ? 'amour' : 'choc')}</div>` : ''}
     <div class="pied"><div id="chrono"></div><p id="note"></p></div>
   </div>`
 }
 
+const pasRecap = () => Math.min(0.35, 3 / g.joueurs.length)
+const entrees = new Map()
 const ECRANS = {
   lobby() {
+    // Seuls les nouveaux venus font leur entrée, pas toute la salle à chaque arrivée.
+    g.joueurs.forEach((j) => entrees.has(j.id) || entrees.set(j.id, Date.now()))
+    const arrive = (j) => Date.now() - entrees.get(j.id) < 900
     const themes = g.themes.length === THEMES.length ? 'Tous les thèmes' : !g.themes.length ? 'Aucun thème choisi' : g.themes.length > 2 ? `${g.themes.length} thèmes` : THEMES.filter((t) => g.themes.includes(t.id)).map((t) => t.nom).join(', ')
     const av = g.jeu === 'av'
     const gage = { av: true, tp: g.minorite, qs: g.gageElu, jj: g.vies }[g.jeu]
-    const regles = [JEUX.find((j) => j.id === g.jeu).nom, NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', !av && gage ? { tp: 'Gage pour la minorité', qs: 'Gage pour l’élu', jj: `${g.vies} vies` }[g.jeu] : '', av && g.surprises ? 'Surprises' : '', av && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && (gage || g.jeu === 'jj') ? 'Gorgées' : '']
+    const regles = [NIVEAUX[g.niveau].nom, g.duree ? `${g.duree} min` : 'Sans fin', g.mode === 'un' ? 'Un seul téléphone' : 'Chacun son téléphone', !av && gage ? { tp: 'Gage pour la minorité', qs: 'Gage pour l’élu', jj: `${g.vies} vies` }[g.jeu] : '', av && g.surprises ? 'Surprises' : '', av && g.jokers && g.typesJoker.length ? `${g.jokers} joker${s(g.jokers)}` : '', g.alcool && (gage || g.jeu === 'jj') ? 'Gorgées' : '']
     return {
       cle: 'lobby' + g.code,
       classe: 'lobby',
@@ -250,12 +333,13 @@ const ECRANS = {
           <div class="ticket">${qr()}<div><p>Scanne, ou va sur</p><p class="url">${esc(url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</p><p>avec le code</p><b>${g.code}</b></div></div>
           <button class="discret" data-neuf>Nouveau salon</button>
         </div>
-        <div class="salle"><div id="monde"></div><p id="consigne"></p><p id="regles"></p></div>`,
+        <div class="salle"><div id="monde"></div><p id="consigne"></p><div id="programme"><div id="jeu"></div><p id="regles"></p></div></div>`,
       parts: {
+        '#jeu': `${JEU[g.jeu]}<h2>${JEUX.find((j) => j.id === g.jeu).nom}</h2>`,
         '#monde': Array.from({ length: g.joueurs.length < 8 ? 8 : MAX_JOUEURS }, (_, i) => {
           const j = g.joueurs[i]
           return j
-            ? `<div class="perso">${avatar(j.avatar)}<b>${esc(j.nom)}</b></div>`
+            ? `<div class="perso${arrive(j) ? ' arrive' : ''}">${avatar(j.avatar)}<b>${esc(j.nom)}</b></div>`
             : '<div class="perso vide"><i></i></div>'
         }).join(''),
         '#consigne': !g.joueurs.length
@@ -285,14 +369,14 @@ const ECRANS = {
     return {
       cle: 'surprise' + g.tour,
       classe: 'surprise',
-      html: `<p class="annonce">Surprise !</p><div class="tampon">${nom}</div><div class="troupe t${qui.length}">${qui.map((j) => avatar(j.avatar, 'danse', type === 'cadeau' || type === 'tous' ? 'rire' : 'choc')).join('')}</div><h1>${phrase}</h1>`,
+      html: `<p class="annonce">Surprise !</p><div class="tampon">${nom}</div><h1 data-max="3.6" data-h="5">${phrase}</h1><div class="troupe t${qui.length}">${qui.map((j) => avatar(j.avatar, 'danse', type === 'cadeau' || type === 'tous' ? 'rire' : 'choc')).join(type === 'duel' ? '<b class="vs">VS</b>' : '')}</div>`,
     }
   },
   choix: () => ({
     cle: 'choix' + g.tour,
     classe: 'choix',
     html: `<div class="moitie action"><span>Action</span></div><div class="moitie verite"><span>Vérité</span></div>
-      <div class="vedette">${avatar(joueur(g, g.actif).avatar)}<h1>${g.surprise?.type === 'inverse' ? `${nomDe(choisisseur(g))} choisit pour ${nomDe(g.actif)}` : `${nomDe(g.actif)}, tu choisis quoi ?`}</h1></div>`,
+      <div class="vedette">${avatar(joueur(g, g.actif).avatar)}<h1 data-max="3.8" data-h="9">${g.surprise?.type === 'inverse' ? `${nomDe(choisisseur(g))} choisit pour ${nomDe(g.actif)}` : `${nomDe(g.actif)}, à toi de choisir !`}</h1></div>`,
   }),
   carte() {
     const c = g.carte
@@ -301,7 +385,7 @@ const ECRANS = {
       classe: 'carte',
       html: `<div class="heros"><div id="heros"></div><b>${noms()}</b></div>${bulle()}`,
       parts: {
-        '#heros': c.special === 'tous' ? `<div class="foule">${g.joueurs.map((j) => avatar(j.avatar)).join('')}</div>` : avatar(joueur(g, g.actif).avatar, '', humeur()),
+        '#heros': c.special === 'tous' ? `<div class="foule" style="--t:${calibre(g.joueurs.length, 27, 30)}rem">${g.joueurs.map((j) => avatar(j.avatar)).join('')}</div>` : avatar(joueur(g, g.actif).avatar, '', humeur()),
         '#note': note(),
       },
       apres: chrono,
@@ -312,11 +396,11 @@ const ECRANS = {
     return {
       cle: 'vote' + g.tour + g.actif,
       classe: 'vote',
-      html: `<p class="rappel">${esc(g.carte.texte)}</p><h1>${nomDe(g.actif)} veut passer. On accepte ?</h1><div id="urne"></div><p id="note"></p>`,
+      html: `<p class="rappel">${esc(g.carte.texte)}</p><h1 data-max="5.6" data-h="7">${nomDe(g.actif)} veut passer. On accepte ?</h1><div id="urne"></div><p id="note"></p>`,
       parts: {
         '#urne': main
           ? avatar(joueur(g, g.actif).avatar, 'geant', 'stress')
-          : votants.map((v) => `<div class="perso ${voix[v] ? 'pret' : 'pense'}">${avatar(joueur(g, v).avatar)}<b>${nomDe(v)}</b><em>${voix[v] ? 'A voté' : 'Réfléchit…'}</em></div>`).join(''),
+          : votants.map((v) => `<div class="perso ${voix[v] ? 'pret' : 'pense'}">${avatar(joueur(g, v).avatar)}${voix[v] ? COCHE : ''}<b>${nomDe(v)}</b></div>`).join(''),
         '#note': main ? 'Levez la main si vous êtes d’accord. Égalité : ça passe.' : 'Votez sur vos téléphones. Égalité : ça passe.',
       },
     }
@@ -328,13 +412,13 @@ const ECRANS = {
       cle: 'verdict' + g.tour + g.actif,
       classe: 'verdict',
       html: `<div class="tampon ${v.ok ? 'oui' : 'non'}">${v.ok ? 'Skip accepté' : 'Skip refusé'}</div>
-        ${g.vote.main ? '' : `<div class="camps"><div><b>${v.oui} pour</b><span>${camp('oui')}</span></div><div><b>${v.non} contre</b><span>${camp('non')}</span></div></div>`}<div class="sort">${avatar(joueur(g, g.actif).avatar, v.ok ? 'danse' : 'tremble', v.ok ? 'rire' : 'pleure')}</div>`,
+        ${g.vote.main ? '' : `<div class="camps"><div><b>${v.oui} pour</b><span>${camp('oui')}</span></div><div><b>${v.non} contre</b><span>${camp('non')}</span></div></div>`}<div class="sort-de">${avatar(joueur(g, g.actif).avatar, v.ok ? 'danse' : 'tremble', v.ok ? 'rire' : 'pleure')}</div>`,
     }
   },
   designer: () => ({
     cle: 'designer' + g.tour,
     classe: 'vote',
-    html: `<p class="rappel">Mise doublée, défi réussi !</p><h1>${nomDe(g.actif)}, à qui tu donnes un gage ?</h1><div id="urne">${g.joueurs
+    html: `<p class="rappel">Mise doublée, défi réussi !</p><h1 data-max="5.6" data-h="13">${nomDe(g.actif)}, à qui tu donnes un gage ?</h1><div id="urne">${g.joueurs
       .filter((j) => j.id !== g.actif)
       .map((j) => `<div class="perso">${avatar(j.avatar, 'tremble', 'stress')}<b>${esc(j.nom)}</b></div>`)
       .join('')}</div>`,
@@ -342,7 +426,7 @@ const ECRANS = {
   peine: () => ({
     cle: 'peine' + g.tour,
     classe: 'vote',
-    html: `<h1>${nomDe(g.peine.qui)}, gage ou gorgées ?</h1><div id="urne">${avatar(joueur(g, g.peine.qui).avatar, 'geant tremble', 'pleure')}</div>`,
+    html: `<h1 data-max="5.6" data-h="13">${nomDe(g.peine.qui)}, à toi de choisir ta peine</h1><div class="peines"><b>${g.peine.fois > 1 ? 'Deux gages' : 'Un gage'}</b>${avatar(joueur(g, g.peine.qui).avatar, 'tremble', 'pleure')}<b>${(g.niveau + 2) * g.peine.fois} gorgées</b></div>`,
   }),
   gage() {
     const { type, qui, n, textes } = g.gage
@@ -352,8 +436,8 @@ const ECRANS = {
       html: `<div class="heros">${avatar(joueur(g, qui).avatar, 'tremble', type === 'gage' ? 'pleure' : 'choc')}<b>${nomDe(qui)}</b></div>
         <div class="bulle"><h2>${type === 'gage' ? (textes.length > 1 ? 'Double gage !' : 'Gage !') : 'Santé !'}</h2>${
           type === 'gage'
-            ? textes.map((t) => `<p class="${textes.length > 1 ? 'petit double' : taille(t)}">${esc(t)}</p>`).join('')
-            : `<p class="grand">${n} gorgées</p><p class="petit">Avec ou sans alcool, c'est toi qui vois.</p>`
+            ? `<div class="texte">${textes.map((t) => `<p class="${textes.length > 1 ? 'double' : ''}" data-max="5" data-h="${textes.length > 1 ? 10 : 22}">${esc(t)}</p>`).join('')}</div>`
+            : `<div class="texte"><p class="gorgees"><span data-n="${n}">${n}</span> gorgées</p></div><p class="petit">Avec ou sans alcool, c'est toi qui vois.</p>`
         }</div>`,
     }
   },
@@ -364,10 +448,10 @@ const ECRANS = {
     return {
       cle: 'question' + g.tour,
       classe: 'choix preferes',
-      html: `<div class="moitie action"><p>${esc(a)}</p></div><div class="moitie verite"><p>${esc(b)}</p></div>
+      html: `<div class="moitie action"><p data-max="5.4" data-h="22">${esc(a)}</p></div><div class="moitie verite"><p data-max="5.4" data-h="22">${esc(b)}</p></div>
         <div class="titre-tp"><h1>Tu préfères…</h1></div><div class="ou">ou</div><div id="chrono"></div><div class="jury" id="jury"></div>`,
       parts: {
-        '#jury': g.joueurs.map((j) => `<div class="${votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
+        '#jury': g.joueurs.map((j) => `<div class="${votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}${votes[j.id] ? COCHE : ''}</div>`).join(''),
       },
       apres: chronoVote,
     }
@@ -382,7 +466,7 @@ const ECRANS = {
     const large = Math.min(72, Math.max(28, pc))
     const cote = (val, texte, nb, part) => {
       const ids = g.joueurs.filter((j) => votes[j.id] === val)
-      return `<div class="camp ${val}" style="width:${val === 'a' ? large : 100 - large}%"><strong>${n ? part : 0} %</strong><p>${esc(texte)}</p><div class="supporters">${
+      return `<div class="camp ${val}" style="width:${val === 'a' ? large : 100 - large}%"><strong><span data-n="${n ? part : 0}">${n ? part : 0}</span> %</strong><p data-max="3.4" data-h="10">${esc(texte)}</p><div class="supporters" style="--t:${calibre(ids.length, (val === 'a' ? large : 100 - large) - 5, 12)}rem">${
         cache ? '' : ids.map((j) => avatar(j.avatar, perdants.includes(j.id) ? 'tremble' : 'danse', perdants.includes(j.id) ? 'pleure' : 'rire')).join('')
       }</div></div>`
     }
@@ -398,14 +482,16 @@ const ECRANS = {
     return {
       cle: 'sanction' + g.tour + perdants.length,
       classe: 'carte gage',
-      html: `<div class="heros">${perdants.length > 1 ? `<div class="foule">${perdants.map((id) => avatar(joueur(g, id).avatar, 'tremble', 'pleure')).join('')}</div>` : avatar(joueur(g, perdants[0]).avatar, 'tremble', 'pleure')}<b>${groupe(perdants)}</b></div>
-        <div class="bulle"><h2>${perdants.length > 1 ? 'Gage de groupe !' : 'Gage !'}</h2><p class="${taille(gage)}">${esc(gage)}</p>${g.alcool ? `<p class="petit ou-boire">Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>`,
+      html: `<div class="heros">${perdants.length > 1 ? `<div class="foule" style="--t:${calibre(perdants.length, 27, 26)}rem">${perdants.map((id) => avatar(joueur(g, id).avatar, 'tremble', 'pleure')).join('')}</div>` : avatar(joueur(g, perdants[0]).avatar, 'tremble', 'pleure')}<b>${groupe(perdants)}</b></div>
+        <div class="bulle"><h2>${perdants.length > 1 ? 'Gage de groupe !' : 'Gage !'}</h2><div class="texte"><p data-max="5" data-h="${g.alcool ? 18 : 22}">${esc(gage)}</p></div>${g.alcool ? `<p class="petit ou-boire">Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>`,
     }
   },
   recap() {
     const tot = (k) => g.joueurs.reduce((a, j) => a + j.stats[k], 0)
     const [a, v] = [tot('action'), tot('verite')]
     const duo = g.jeu === 'tp' && ames(g)
+    const colonnes = g.joueurs.length < 5 ? g.joueurs.length : Math.ceil(g.joueurs.length / 2)
+    const large = Math.min(24, 95 / colonnes - 1.2)
     const star = g.jeu === 'qs' && [...g.joueurs].sort((x, y) => y.stats.elu - x.stats.elu)[0]
     const bilan = duo
       ? `Les plus d'accord : ${nomDe(duo.duo[0])} et ${nomDe(duo.duo[1])}, ${duo.oui} fois sur ${duo.n}.`
@@ -414,10 +500,19 @@ const ECRANS = {
       cle: 'recap' + g.debut,
       classe: 'recap',
       html: `<h1>Quelle soirée !</h1><p class="bilan">${bilan}</p>
-        <div class="titres n${g.joueurs.length}">${g.joueurs.map((j, i) => `<div class="titre" style="animation-delay:${0.4 + i * 0.35}s">${avatar(j.avatar, j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'tremble' : 'danse', j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite ? 'pleure' : 'rire')}<b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`).join('')}</div>`,
+        <div class="titres" style="font-size:${Math.max(0.84, large / 24).toFixed(2)}rem">${g.joueurs
+          .map((j, i) => {
+            const puni = j.stats.gage + j.stats.gorgees > j.stats.action + j.stats.verite
+            return `<div class="titre" style="width:${large}rem;animation-delay:${(0.4 + i * pasRecap()).toFixed(2)}s"><div class="portrait" style="background:${couleur(j.avatar)}">${avatar(j.avatar, puni ? 'tremble' : 'danse', puni ? 'pleure' : 'rire')}</div><b>${esc(j.nom)}</b><strong>${g.titres?.[j.id]?.nom ?? 'Arrivée surprise'}</strong><em>${g.titres?.[j.id]?.detail ?? ''}</em></div>`
+          })
+          .join('')}</div>`,
     }
   },
 }
+
+// Le plus grand personnage, en rem, qui permet de tous les faire tenir dans la zone.
+const calibre = (n, large, haut, legende = 0) =>
+  [13, 12, 11, 10, 9, 8.2, 7.4, 6.8, 6.2, 5.6, 5, 4.4].find((t) => Math.ceil(n / Math.max(1, Math.floor(large / (t + 1.2)))) * (t + 0.8 + legende) <= haut) ?? 4
 
 /* ---------- Qui est le plus susceptible ---------- */
 
@@ -432,9 +527,9 @@ function ecranQui() {
   return {
     cle: 'qui' + g.tour,
     classe: 'qui',
-    html: `<p class="annonce">${jj ? 'Je n’ai jamais…' : 'Qui est le plus susceptible de…'}</p><div class="affiche"><h1 class="${texte.length > 45 ? 'long' : ''}">${esc(texte)}${jj ? '' : '&nbsp;?'}</h1></div><div id="chrono"></div><div class="jury" id="jury"></div><p class="consigne">${consigne}</p>`,
+    html: `<p class="annonce">${jj ? 'Je n’ai jamais…' : 'Qui est le plus susceptible de…'}</p><div class="affiche"><h1 data-max="7" data-h="19">${esc(texte)}${jj ? '' : '&nbsp;?'}</h1></div><div id="chrono"></div><div class="jury" id="jury"></div><p class="consigne">${consigne}</p>`,
     parts: {
-      '#jury': g.joueurs.map((j) => `<div class="${un ? (voix[j.id] || votes[j.id] === 'oui' ? 'pret' : '') : votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}</div>`).join(''),
+      '#jury': g.joueurs.map((j) => `<div class="${un ? (voix[j.id] || votes[j.id] === 'oui' ? 'pret' : '') : votes[j.id] ? 'pret' : la.includes(j.id) ? 'pense' : 'absent'}">${avatar(j.avatar)}${votes[j.id] || (un && voix[j.id]) ? COCHE : ''}</div>`).join(''),
     },
     apres: chronoVote,
   }
@@ -447,7 +542,7 @@ function ecranAveux() {
   const large = Math.min(72, Math.max(28, Math.round((nb / n) * 100)))
   const cote = (coupable) => {
     const l = cache ? [] : g.joueurs.filter((j) => (votes[j.id] === 'oui') === coupable)
-    return `<div class="camp ${coupable ? 'coupables' : 'innocents'}" style="width:${coupable ? large : 100 - large}%"><strong>${coupable ? nb : n - nb}</strong><p>${coupable ? 'Déjà fait' : 'Jamais'}</p><div class="supporters">${l
+    return `<div class="camp ${coupable ? 'coupables' : 'innocents'}" style="width:${coupable ? large : 100 - large}%"><strong data-n="${coupable ? nb : n - nb}">${coupable ? nb : n - nb}</strong><p>${coupable ? 'Déjà fait' : 'Jamais'}</p><div class="supporters" style="--t:${calibre(l.length, (coupable ? large : 100 - large) - 4, 17, g.vies ? 4 : 2.2)}rem">${l
       .map((j) => `<div class="aveu">${avatar(j.avatar, perdants.includes(j.id) ? 'tremble' : coupable ? '' : 'danse', perdants.includes(j.id) ? 'pleure' : coupable ? 'stress' : 'rire')}<b>${esc(j.nom)}</b>${g.vies ? `<span class="vies">${COEUR}${j.vies}</span>` : ''}</div>`)
       .join('')}</div></div>`
   }
@@ -458,11 +553,9 @@ function ecranAveux() {
   return {
     cle: 'aveux' + g.tour + n,
     classe: 'choix resultat aveux',
-    html: `${cote(true)}${cote(false)}<div class="phrase"><p>Je n’ai jamais ${esc(texte)}</p></div><div class="mot"><h1>${mot}${suite ? `<small>${suite}</small>` : ''}</h1></div>`,
+    html: `${cote(true)}${cote(false)}<div class="phrase"><p data-max="3.2" data-h="9">Je n’ai jamais ${esc(texte)}</p></div><div class="mot"><h1>${mot}${suite ? `<small>${suite}</small>` : ''}</h1></div>`,
   }
 }
-
-const COEUR = '<svg viewBox="0 0 24 22"><path d="M12 20L3 11a5 5 0 0 1 9-6 5 5 0 0 1 9 6z" fill="#FF3B6B" stroke="#2B1036" stroke-width="2.5" stroke-linejoin="round"/></svg>'
 
 const COURONNE = '<svg class="couronne" viewBox="0 0 60 40"><path d="M5 36L2 8l15 12L30 3l13 17L58 8l-3 28z" fill="#FFD23F" stroke="#2B1036" stroke-width="5" stroke-linejoin="round"/></svg>'
 
@@ -480,7 +573,7 @@ function ecranElus() {
         const n = scores[j.id] ?? 0
         const elu = elus.includes(j.id)
         const de = cache ? [] : g.joueurs.filter((x) => votes[x.id] === j.id)
-        return `<div class="colonne ${elu ? 'elue' : ''}">${elu ? COURONNE : ''}${avatar(j.avatar, elu ? 'danse' : '', elu ? 'choc' : n ? '' : 'rire')}<div class="barre" style="height:${n ? 4.6 + (n / max) * 9.4 : 1.6}rem;background:${couleur(j.avatar)}">${n ? `<strong>${n}</strong>` : ''}</div><b>${esc(j.nom)}</b><div class="electeurs">${de.map((x) => avatar(x.avatar)).join('')}</div></div>`
+        return `<div class="colonne ${elu ? 'elue' : ''}">${elu ? COURONNE : ''}${avatar(j.avatar, elu ? 'danse' : '', elu ? 'choc' : n ? '' : 'rire')}<div class="barre" style="height:${n ? 4.6 + (n / max) * 8 : 1.6}rem;background:${couleur(j.avatar)}">${n ? `<strong>${n}</strong>` : ''}</div><b>${esc(j.nom)}</b><div class="electeurs">${de.map((x) => avatar(x.avatar)).join('')}</div></div>`
       })
       .join('')}</div><div class="mot"><h1>${mot}</h1></div>`,
   }
@@ -505,16 +598,18 @@ function ecranRoue(cote) {
   return {
     cle: cleRoue,
     classe: 'roue',
-    html: `<div class="disque"><svg viewBox="-520 -520 1040 1040">
-        <circle r="505" fill="#2B1036"/>
+    html: `<div class="disque"><svg viewBox="-560 -560 1120 1120">
+        <circle r="550" fill="#2B1036"/><circle r="534" fill="#ff4d3d"/><circle r="492" fill="#2B1036"/>
+        ${[0, 1].map((k) => `<g class="ampoules a${k}">${Array.from({ length: 14 }, (_, i) => { const [cx, cy] = p((i * 2 + k) * (360 / 28), 513).split(' '); return `<circle cx="${cx}" cy="${cy}" r="12"/>` }).join('')}</g>`).join('')}
         <g id="plateau">${seg
           .map((j, i) => {
             const a = i * pas
-            return `<g class="${g.passes.includes(j.id) ? 'passe' : ''}"><path d="M0 0L${p(a - pas / 2, 480)}A480 480 0 0 1 ${p(a + pas / 2, 480)}z" fill="${couleur(j.avatar)}" stroke="#2B1036" stroke-width="8"/>
+            return `<g class="part ${g.passes.includes(j.id) ? 'passe' : ''}"><path d="M0 0L${p(a - pas / 2, 480)}A480 480 0 0 1 ${p(a + pas / 2, 480)}z" fill="${couleur(j.avatar)}" stroke="#2B1036" stroke-width="8"/>
             <g transform="rotate(${a}) translate(0 ${serre ? -402 : -345}) scale(${ech}) translate(-60 -60)">${dessin(j.avatar)}</g>
             <text transform="rotate(${a}) ${serre ? 'translate(0 -326) rotate(90) translate(0 12)' : 'translate(0 -215)'}" text-anchor="${serre ? 'start' : 'middle'}" font-size="${police(j.nom)}">${esc(j.nom)}</text></g>`
           })
           .join('')}</g>
+        <path d="M-440 -190A480 480 0 0 1 190 -440A520 520 0 0 0 -440 -190z" fill="#fff" opacity="0.28"/>
         <circle r="92" fill="#fff" stroke="#2B1036" stroke-width="12"/>
         <path d="M-34 -4a34 34 0 1 1 10 28M-34 -4l-14 -16M-34 -4l18 -12" fill="none" stroke="#2B1036" stroke-width="13" stroke-linecap="round"/>
       </svg><div class="fleche"></div></div><div class="cote" id="cote"></div>`,
@@ -535,6 +630,7 @@ function tourne() {
   const but = cases[Math.floor(Math.random() * cases.length)]
   const depart = angle % 360
   const fin = 360 * 7 - but * pas + (Math.random() - 0.5) * pas * 0.7
+  $('.disque')?.classList.add('tourne')
   const t0 = performance.now()
   const duree = calme ? 600 : DUREE_SPIN
   let cran = 0
@@ -551,7 +647,9 @@ function tourne() {
     }
     if (x < 1) return requestAnimationFrame(image)
     sons.gagne()
-    confettis(40)
+    confettis(60)
+    $('.disque')?.classList.replace('tourne', 'gagne')
+    document.querySelectorAll('#plateau .part').forEach((x, i) => i !== but && x.classList.add('perdu'))
     pose('#cote', `<div class="elu">${avatar(joueur(g, gagnant).avatar, 'danse', 'choc')}<h1>${nomDe(gagnant)} !</h1></div>`)
   }
   requestAnimationFrame(image)
@@ -573,6 +671,7 @@ function chrono() {
     if (fin && n !== avant && n <= 5 && n > 0) sons.tic()
     avant = n
     const tourne = fin && !sonne
+    $('#chrono')?.classList.toggle('urgent', !!tourne && n <= 5)
     pose('#chrono', `${cadran(reste, sec)}<span>${sonne ? 'Temps écoulé !' : tourne || note() ? '' : 'Chrono prêt'}</span>`)
   }
   maj()
@@ -590,6 +689,7 @@ function chronoVote() {
     if (n === avant) return
     avant = n
     if (n <= 5 && n > 0) sons.tic()
+    $('#chrono')?.classList.toggle('urgent', n <= 5)
     pose('#chrono', cadran(n, TEMPS_VOTE))
   }
   maj()
@@ -605,9 +705,13 @@ function anime(e) {
   if (e.t === 'reaction') return reaction(e)
   const son = { resultat: 'gagne', surprise: 'surprise', renvoi: 'renvoi', double: 'double', arrivee: 'arrivee', depart: 'depart', niveau: 'pop', debut: 'gagne', carte: 'carte', vote: 'vote', bulletin: 'pop', accepte: 'accepte', refuse: 'refuse', gage: 'gage', sonne: 'sonne', bravo: 'bravo', recap: 'recap' }[e.t]
   sons[son]?.()
-  if (e.t === 'bravo') confettis(90)
+  if (e.t === 'bravo') confettis(110, 'cotes')
   if (e.t === 'surprise') confettis(60)
-  if (e.t === 'recap') confettis(220)
+  if (e.t === 'refuse' || e.t === 'gage') secoue()
+  if (e.t === 'recap') {
+    g.joueurs.forEach((_, i) => setTimeout(() => g.phase === 'recap' && sons.pop(), 830 + i * pasRecap() * 1000))
+    setTimeout(() => confettis(260, 'ciel'), 600)
+  }
 }
 
 function reaction({ val, id }) {
@@ -621,39 +725,10 @@ function reaction({ val, id }) {
   setTimeout(() => el.remove(), 2600)
 }
 
-let papiers = []
-function confettis(n) {
-  if (calme) return
-  const c = $('#confettis')
-  const x = c.getContext('2d')
-  if (!papiers.length) {
-    c.width = innerWidth
-    c.height = innerHeight
-    requestAnimationFrame(boucle)
-  }
-  const teintes = ['#FFD23F', '#FF4D3D', '#2F6BFF', '#3DDC97', '#FF8CC6', '#fff']
-  for (let i = 0; i < n; i++)
-    papiers.push({
-      x: c.width * (0.2 + Math.random() * 0.6), y: c.height * 0.55,
-      vx: (Math.random() - 0.5) * c.width * 0.02, vy: -c.height * (0.012 + Math.random() * 0.02),
-      a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, t: c.height * (0.012 + Math.random() * 0.014), c: teintes[i % 6],
-    })
-  function boucle() {
-    x.clearRect(0, 0, c.width, c.height)
-    papiers = papiers.filter((p) => p.y < c.height + 40)
-    for (const p of papiers) {
-      p.vy += c.height * 0.0007
-      p.vx *= 0.985
-      p.x += p.vx
-      p.y += p.vy
-      p.a += p.va
-      x.save()
-      x.translate(p.x, p.y)
-      x.rotate(p.a)
-      x.fillStyle = p.c
-      x.fillRect(-p.t / 2, -p.t / 4, p.t, p.t / 2)
-      x.restore()
-    }
-    if (papiers.length) requestAnimationFrame(boucle)
-  }
+const confettis = (n, depuis) => g.animations && lanceConfettis($('#confettis'), n, depuis)
+
+// Coup de poing sur la table.
+function secoue() {
+  if (calme || !g.animations) return
+  $('#scene').animate?.([0, -0.9, 0.8, -0.5, 0.3, 0].map((x) => ({ transform: `translate(${x}rem, ${-x / 2}rem)` })), { duration: 380, delay: 320 })
 }

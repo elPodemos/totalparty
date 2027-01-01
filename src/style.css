@@ -4,11 +4,16 @@
   --action: #ff4d3d;
   --verite: #2f6bff;
   --vert: #25b877;
+  --violet: #7a35c9;
   --fond: #3ddc97;
   --fond2: #2fcf8a;
+  --sol: #1fb277;
+  --sol2: #1ba56d;
+  --texte: var(--encre); /* texte posé à même le décor */
+  --rebond: cubic-bezier(0.3, 1.7, 0.5, 1);
 }
-[data-niveau='1'] { --fond: #ffb000; --fond2: #ffa200; }
-[data-niveau='2'] { --fond: #e0296b; --fond2: #cf1c5e; }
+[data-niveau='1'] { --fond: #ffb000; --fond2: #ffa200; --sol: #f58700; --sol2: #ea7c00; }
+[data-niveau='2'] { --fond: #e0296b; --fond2: #cf1c5e; --sol: #a31150; --sol2: #960d48; --texte: #fff; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 body {
@@ -18,8 +23,28 @@ body {
   font-weight: 600;
   transition: background-color 0.5s;
 }
-h1, h2, .logo { font-family: 'Titan One', 'Arial Black', sans-serif; font-weight: 400; line-height: 1.08; }
+h1, h2, .logo { font-family: 'Titan One', 'Arial Black', sans-serif; font-weight: 400; line-height: 1.08; text-wrap: balance; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .avatar { display: block; width: 100%; height: auto; overflow: visible; }
+.icone { display: block; width: 100%; height: auto; overflow: visible; }
 .logo { color: var(--jaune); -webkit-text-stroke: 0.09em var(--encre); paint-order: stroke fill; text-shadow: 0 0.09em 0 var(--encre); }
+#confettis { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Personnages : clignement, humeurs et gestes, communs à la télé et aux téléphones. */
+.avatar .oeil { transform-box: fill-box; transform-origin: center; animation: cligne 4.5s infinite; }
+@keyframes cligne { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
+.h-rire .oeil, .h-pleure .oeil, .h-choc .oeil, .h-amour .oeil { display: none; }
+.larme { animation: larme 1.1s ease-in infinite; }
+@keyframes larme { 0% { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
+.coeur { transform-box: fill-box; transform-origin: center; animation: coeur 0.6s ease-in-out infinite alternate; }
+@keyframes coeur { 100% { transform: scale(1.25); } }
+.avatar.danse { animation: danse 0.7s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes danse { 0%, 100% { transform: rotate(-9deg); } 25%, 75% { transform: translateY(-9%) scale(0.96, 1.05); } 50% { transform: rotate(9deg); } }
+.avatar.tremble { animation: tremble 0.25s linear infinite; }
+@keyframes tremble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+.avatar.respire { animation: respire 1.6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes respire { 0% { transform: scale(1.025, 0.975); } 100% { transform: scale(0.98, 1.025); } }
+@keyframes saute { 0% { transform: translateY(40%) scale(0.2); } }
+@keyframes surgit { 0% { transform: scale(0.3); opacity: 0; } }
+@keyframes tourne { 100% { transform: rotate(360deg); } }

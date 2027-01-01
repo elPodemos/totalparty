@@ -1,8 +1,10 @@
 import { ouvreTel } from './net/index.js'
 import { DUREES, EMOJIS, JEUX, MAX_JOUEURS, MIN_JOUEURS, choisisseur, joueur, joueurDuTel, nettoieNom, peutDoubler, peutRenvoyer, remplit } from './engine.js'
 import { JOKERS, NIVEAUX, SURPRISES, THEMES } from './contenu.js'
-import { AVATARS, avatar } from './avatars.js'
-import { esc, garde, lis, resteAllume } from './outils.js'
+import { AVATARS, avatar, couleur } from './avatars.js'
+import { confettis } from './confettis.js'
+import { COEUR, JEU, JOKER, TELE } from './icones.js'
+import { esc, garde, lis, resteAllume, typo } from './outils.js'
 
 let app
 let code
@@ -13,6 +15,9 @@ let charge = false
 let menu = false
 let secours = false // l'hôte joue à la place de quelqu'un
 let ajout = false // fenêtre d'ajout d'un joueur
+let ouvert = '' // joueur dont l'hôte a déplié les options
+let cleVue = ''
+let geste = false // dernier rendu causé par mon doigt, pas par les autres
 let sur = '' // action en attente de confirmation
 let edite = false
 let plus = false // réglages avancés ouverts
@@ -37,7 +42,9 @@ export function lanceTel(racine, c) {
   document.body.className = 'tel'
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]')
-    if (b && !b.disabled) agit(b.dataset.a, b.dataset.v, b)
+    if (!b || b.disabled) return
+    if (b.dataset.a === 'emoji') envole(b)
+    agit(b.dataset.a, b.dataset.v)
   })
   app.addEventListener('submit', (e) => {
     e.preventDefault()
@@ -86,6 +93,7 @@ function vibre(avant) {
   if (!moi || !avant) return
   const pourMoi = g.phase === 'question' || (g.phase === 'choix' && choisisseur(g) === moi.id) || (g.phase === 'peine' && g.peine.qui === moi.id) || (g.phase === 'vote' && g.vote.votants.includes(moi.id))
   if (pourMoi) navigator.vibrate?.([80, 60, 120])
+  if (g.phase === 'recap') confettis(toile(), 90, 'ciel')
 }
 
 const envoie = (m) => canal.envoie(m)
@@ -163,8 +171,13 @@ function agit(a, v) {
       }
       break
     }
+    case 'ouvrir':
+      ouvert = ouvert === v ? '' : v
+      setTimeout(() => document.querySelector('.options')?.scrollIntoView({ block: 'center' }), 50)
+      break
     case 'menu':
       menu = !menu
+      ouvert = ''
       break
     case 'preferer': {
       const [id, val] = v.split(':')
@@ -223,7 +236,9 @@ function agit(a, v) {
       enJeu({ t: a, ...(v !== undefined && { val: v }) })
       return
   }
+  geste = true
   affiche()
+  geste = false
 }
 
 const libres = () => AVATARS.filter((a) => !g?.joueurs.some((j) => j.avatar === a.id && j.tel !== tel))
@@ -234,21 +249,48 @@ const avatarOk = () => (libres().some((a) => a.id === profil.avatar) ? profil.av
 let dernierHtml = ''
 function affiche() {
   document.body.dataset.niveau = g?.niveau ?? 0
-  const html = ecran()
+  const html = typo(ecran())
   if (html === dernierHtml) return
+  // Les animations d'entrée ne se jouent qu'en changeant d'écran, pas à chaque vote reçu.
+  const cle = [code, charge, !!g, !!tele, edite, menu, ajout, vise, g?.jeu !== 'av' || g?.phase, g?.phase, g?.phase === 'lobby' ? joueurDuTel(g, tel)?.id : g?.tour, g?.carte?.id].join()
+  app.className = `${cle !== cleVue ? 'entre' : ''} ${geste ? 'touche' : ''}`
+  const memeEcran = cle === cleVue
+  cleVue = cle
   dernierHtml = html
   const f = document.activeElement
   const champ = f?.name && { n: f.name, d: f.selectionStart }
   const y = scrollY
   const yf = app.querySelector('.feuille')?.scrollTop
   app.innerHTML = html
-  scrollTo(0, y)
+  scrollTo(0, memeEcran || menu || ajout ? y : 0)
   if (yf) app.querySelector('.feuille')?.scrollTo(0, yf)
   if (champ) {
     const n = app.querySelector(`[name=${champ.n}]`)
     n?.focus()
     n?.setSelectionRange(champ.d, champ.d)
   }
+}
+
+// Les emojis s'envolent du doigt, et le récap fait pleuvoir des confettis.
+function toile() {
+  let c = document.getElementById('confettis')
+  if (!c) {
+    c = document.createElement('canvas')
+    c.id = 'confettis'
+    document.body.appendChild(c)
+  }
+  return c
+}
+function envole(b) {
+  if (!b.animate || matchMedia('(prefers-reduced-motion: reduce)').matches || Date.now() - dernierEmoji < 350) return
+  const { left, top, width } = b.getBoundingClientRect()
+  const e = document.createElement('div')
+  e.className = 'envol'
+  e.textContent = b.dataset.v
+  e.style.cssText = `left:${left}px;top:${top}px;width:${width}px`
+  document.body.appendChild(e)
+  const x = (Math.random() - 0.5) * 90
+  e.animate([{ transform: 'scale(1)' }, { transform: `translate(${x / 2}px, -18vh) scale(2.1) rotate(${-x / 4}deg)`, opacity: 1, offset: 0.5 }, { transform: `translate(${x}px, -46vh) scale(1.3) rotate(${x / 3}deg)`, opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => e.remove()
 }
 
 const page = (html, classe = '') => `<main class="page ${classe}">${html}</main>`
@@ -262,9 +304,9 @@ function ecran() {
       `<h1 class="logo">Total<br>Party</h1><form data-f="code"><label for="code">Le code affiché sur la télé</label><input id="code" name="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">${faute()}<button class="btn jaune">Rejoindre</button></form><a href="#tele">Cet écran est la télé</a>`,
       'centre',
     )
-  if (!charge) return page('<p>Connexion…</p>', 'centre')
-  if (!g) return page(`<h1>Aucun salon ${code}</h1><p>Vérifie le code affiché sur la télé.</p>${bouton('autreCode', 'Entrer un autre code', 'jaune')}`, 'centre')
-  if (!tele) return page(`<h1>La télé est déconnectée</h1><p>Rouvre TotalParty dessus : la partie reprendra où elle en était.</p>${bouton('autreCode', 'Entrer un autre code')}`, 'centre')
+  if (!charge) return page(`<div class="moi">${avatar(profil.avatar, 'danse')}</div><p class="info">Connexion…</p>`, 'centre')
+  if (!g) return page(`<div class="poste">${TELE}</div><h1>Aucun salon ${code}</h1><p>Vérifie le code affiché sur la télé.</p>${bouton('autreCode', 'Entrer un autre code', 'jaune')}`, 'centre')
+  if (!tele) return page(`<div class="poste">${TELE}</div><h1>La télé est déconnectée</h1><p>Rouvre TotalParty dessus : la partie reprendra où elle en était.</p>${bouton('autreCode', 'Entrer un autre code')}`, 'centre')
   const moi = joueurDuTel(g, tel)
   if (!moi) return ecranProfil()
   if (g.phase === 'lobby') {
@@ -284,27 +326,31 @@ function ecranProfil() {
   if (!edite && g.joueurs.length >= MAX_JOUEURS && !g.joueurs.some((j) => !g.enLigne.includes(j.id)))
     return page(`<h1>C'est complet</h1><p>Il y a déjà ${MAX_JOUEURS} joueurs. L'hôte peut en retirer un depuis son téléphone.</p>`, 'centre')
   const a = avatarOk()
-  return page(`<form data-f="entrer"><div class="moi">${avatar(a)}</div>
+  return page(`<form data-f="entrer"><div class="moi">${avatar(a, 'respire')}</div>
     <label for="nom">Ton pseudo</label><input id="nom" name="nom" maxlength="14" autocomplete="off" value="${esc(profil.nom)}">
     ${faute()}<h2>Ton personnage</h2>${grille('avatar', a, libres())}
     <div class="bas"><button class="btn jaune">${edite ? 'Enregistrer' : 'Entrer dans la partie'}</button>${edite ? '<button type="button" class="btn" data-a="annuler">Annuler</button>' : ''}</div></form>`)
 }
 
-const choix = (cle, val, actuel, titre, desc = '') =>
-  `<button class="choix" data-a="regler" data-v="${cle}:${val}" aria-pressed="${actuel}"><b>${titre}</b>${desc ? `<span>${desc}</span>` : ''}</button>`
+const choix = (cle, val, actuel, titre, desc = '', dessin = '') =>
+  `<button class="choix" data-a="regler" data-v="${cle}:${val}" aria-pressed="${actuel}">${dessin}<b>${titre}</b>${desc ? `<span>${desc}</span>` : ''}</button>`
 const bascule = (cle, actif, titre, desc) =>
   `<button class="bascule" data-a="regler" data-v="${cle}:${actif ? 0 : 1}" role="switch" aria-checked="${actif}"><span><b>${titre}</b>${desc}</span><i></i></button>`
 
+// Une vignette par joueur. L'hôte touche quelqu'un pour voir ce qu'il peut faire.
 function listeJoueurs() {
-  return `<ul class="joueurs">${g.joueurs
-    .map((j) => {
-      const h = j.id === g.hote
-      const info = h ? 'Hôte' : !j.tel ? 'Sans téléphone' : g.enLigne.includes(j.id) ? '' : 'Déconnecté'
-      return `<li>${avatar(j.avatar)}<span><b>${esc(j.nom)}</b>${info}</span>${
-        h ? '' : `${j.tel ? bouton('donnerHote', sur === 'donnerHote' + j.id ? 'Sûr ?' : 'Nommer hôte', 'mini', j.id) : ''}${bouton('retirer', sur === 'retirer' + j.id ? 'Sûr ?' : 'Retirer', 'mini rouge', j.id)}`
-      }</li>`
-    })
-    .join('')}</ul>${g.joueurs.length < MAX_JOUEURS ? bouton('ouvreAjout', 'Ajouter un joueur') : ''}`
+  const moi = joueurDuTel(g, tel)
+  const vignettes = g.joueurs.map((j) => {
+    const info = j.id === g.hote ? 'Hôte' : !j.tel ? 'Sans téléphone' : g.enLigne.includes(j.id) ? '' : 'Déconnecté'
+    return `<button type="button" class="membre" data-a="ouvrir" data-v="${j.id}" aria-expanded="${ouvert === j.id}">${avatar(j.avatar)}<b>${esc(j.nom)}</b>${info ? `<span>${info}</span>` : ''}</button>`
+  })
+  const j = joueur(g, ouvert)
+  const actions = !j
+    ? ''
+    : j.id === moi.id
+      ? g.phase === 'lobby' ? bouton('editer', 'Changer mon pseudo ou mon personnage') : '<p>C’est toi, l’hôte.</p>'
+      : `${j.tel ? bouton('donnerHote', sur === 'donnerHote' + j.id ? 'Sûr ? Appuie encore' : `Nommer ${esc(j.nom)} hôte`, '', j.id) : ''}${bouton('retirer', sur === 'retirer' + j.id ? 'Sûr ? Appuie encore' : `Retirer ${esc(j.nom)}`, 'rouge', j.id)}`
+  return `<div class="equipe">${vignettes.join('')}${g.joueurs.length < MAX_JOUEURS ? '<button type="button" class="membre ajout" data-a="ouvreAjout"><i>+</i><b>Ajouter</b><span>sans téléphone</span></button>' : ''}</div>${actions ? `<div class="options">${actions}</div>` : ''}`
 }
 
 function salonHote() {
@@ -317,9 +363,8 @@ function salonHote() {
   const manque = g.joueurs.length < MIN_JOUEURS ? 'Il faut au moins deux joueurs' : !g.themes.length ? 'Coche au moins un thème' : ''
   return page(`
     <h1>Prépare la partie</h1>
-    <h2>Jeu</h2><div class="rang jeux">${JEUX.map((j) => choix('jeu', j.id, g.jeu === j.id, j.nom, j.desc)).join('')}</div>
+    <h2>Jeu</h2><div class="rang deux jeux">${JEUX.map((j) => choix('jeu', j.id, g.jeu === j.id, j.nom, j.desc, JEU[j.id])).join('')}</div>
     <h2>Joueurs</h2>${listeJoueurs()}
-    <button class="lien" data-a="editer">Changer mon pseudo ou mon personnage</button>
     <h2>Téléphones</h2><div class="rang deux">${choix('mode', 'un', g.mode === 'un', 'Seulement le mien', 'Je gère tout')}${choix('mode', 'tous', g.mode === 'tous', 'Chacun le sien', !av ? 'Votes secrets' : 'Votes et réactions')}</div>
     <h2>Niveau</h2><div class="rang trois">${NIVEAUX.map((n, i) => choix('niveau', i, g.niveau === i, n.nom, (!av && n.tp) || n.desc)).join('')}</div>
     <h2>Thèmes</h2><div class="themes">${THEMES.map((t) => choix('themes', t.id, g.themes.includes(t.id), t.nom)).join('')}</div>
@@ -338,7 +383,7 @@ const hotePerdu = () =>
   g.enLigne.includes(g.hote) ? '' : `<div class="alerte"><p>${nomDe(g.hote)} n'est plus connecté.</p>${bouton('prendreHote', 'Devenir l’hôte')}</div>`
 
 function salonInvite(moi) {
-  return page(`<div class="moi">${avatar(moi.avatar)}</div><h1>${esc(moi.nom)}, c'est bon !</h1><p>${nomDe(g.hote)} prépare la partie. Regarde la télé.</p>${hotePerdu()}${bouton('editer', 'Changer de personnage')}`, 'centre')
+  return page(`<div class="moi">${avatar(moi.avatar, 'danse', 'rire')}</div><h1>${esc(moi.nom)}, c'est bon !</h1><p>${nomDe(g.hote)} prépare la partie. Regarde la télé.</p>${hotePerdu()}${bouton('editer', 'Changer de personnage')}`, 'centre')
 }
 
 function feuilleAjout() {
@@ -366,7 +411,7 @@ function commande(id, moi) {
 function ecranJeu(moi) {
   const h = g.hote === moi.id
   return page(
-    `<header>${avatar(moi.avatar)}<b>${esc(moi.nom)}</b>${moi.jokers && g.jeu === 'av' && g.phase !== 'recap' ? `<span class="sac">${moi.jokers} joker${moi.jokers > 1 ? 's' : ''}</span>` : ''}${g.jeu === 'jj' && g.vies && g.phase !== 'recap' ? `<span class="sac">${moi.vies} vie${moi.vies > 1 ? 's' : ''}</span>` : ''}${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
+    `<header style="--moi:${couleur(moi.avatar)}"><i>${avatar(moi.avatar)}</i><b>${esc(moi.nom)}</b>${moi.jokers && g.jeu === 'av' && g.phase !== 'recap' ? `<span class="sac" role="img" aria-label="${moi.jokers} joker${moi.jokers > 1 ? 's' : ''}">${JOKER.repeat(Math.min(4, moi.jokers))}</span>` : ''}${g.jeu === 'jj' && g.vies && g.phase !== 'recap' ? `<span class="sac" role="img" aria-label="${moi.vies} vie${moi.vies > 1 ? 's' : ''}">${moi.vies > 5 ? `${COEUR}<b>${moi.vies}</b>` : COEUR.repeat(moi.vies)}</span>` : ''}${h ? bouton('menu', 'Gérer', 'mini') : ''}</header>
     <div class="corps">${h ? '' : hotePerdu()}${PHASES[g.phase](moi, h)}</div>
     ${!g.reactions ? '' : `<footer>${EMOJIS.map((e) => `<button data-a="emoji" data-v="${e}" aria-label="Réagir ${e}">${e}</button>`).join('')}</footer>`}`,
     'jeu',
@@ -384,6 +429,8 @@ function pour(id, moi, html, sinon) {
 const cibles = (action) =>
   `<div class="cibles">${g.joueurs.filter((j) => j.id !== g.actif).map((j) => bouton(action, `${avatar(j.avatar)}${esc(j.nom)}`, '', j.id)).join('')}</div>`
 const regarde = (texte) => `<p class="info">${texte}</p>`
+// Écran d'attente : tout se passe sur la télé.
+const attends = (texte, id, geste = 'respire', humeur = '') => `<div class="attends"><div class="poste">${TELE}</div><div class="moi">${avatar(joueur(g, id)?.avatar, geste, humeur)}</div><p class="info">${texte}</p></div>`
 const tonTour = (id, moi) => (id === moi.id ? 'À toi' : `À ${nomDe(id)}`)
 
 // Une ligne par joueur que l'hôte fait voter.
@@ -392,7 +439,7 @@ const ligneVote = (j) =>
 const aEtB = () => `<div class="aetb"><p><b>A</b> ${esc(g.pref.a)}</p><p><b>B</b> ${esc(g.pref.b)}</p></div>`
 
 function avoue(moi, h) {
-  const rappel = `<div class="rappel gage"><b>Je n’ai jamais…</b><p>${esc(g.pref.texte)}</p></div>`
+  const rappel = `<div class="rappel votation"><b>Je n’ai jamais…</b><p>${esc(g.pref.texte)}</p></div>`
   const b2 = (j, val, texte, c) => `<button class="btn ${c}" data-a="preferer" data-v="${j.id}:${val}" aria-pressed="${choisis[j.id] === val}">${texte}</button>`
   if (g.mode === 'un') {
     if (!h) return rappel + regarde('Lève la main si tu l’as déjà fait !')
@@ -411,7 +458,7 @@ function avoue(moi, h) {
 
 function voteQui(moi, h) {
   const { texte, voix } = g.pref
-  const rappel = `<div class="rappel"><b>Qui est le plus susceptible de…</b><p>${esc(texte)} ?</p></div>`
+  const rappel = `<div class="rappel votation"><b>Qui est le plus susceptible de…</b><p>${esc(texte)} ?</p></div>`
   if (g.mode === 'un') {
     if (!h) return rappel + regarde('À trois, pointe quelqu’un du doigt !')
     const total = Object.values(voix).reduce((a, n) => a + n, 0)
@@ -427,6 +474,8 @@ function voteQui(moi, h) {
     .map((j) => `<button class="btn" data-a="preferer" data-v="${qui.id}:${j.id}" aria-pressed="${choisis[qui.id] === j.id}">${avatar(j.avatar)}${j.id === moi.id && qui === moi ? 'Moi !' : esc(j.nom)}</button>`)
   return `${rappel}${onglets}<div class="cibles">${cases.join('')}</div>${h ? '<button class="lien" data-a="reveler">Révéler sans attendre</button>' : ''}`
 }
+
+const portrait = (j, humeur) => `<div class="moi">${avatar(j.avatar, humeur === 'rire' ? 'danse' : 'tremble', humeur)}</div>`
 
 const PHASES = {
   question(moi, h) {
@@ -447,31 +496,31 @@ const PHASES = {
       const { perdants: p, conteur } = g.pref
       const oui = g.mode === 'un' ? g.pref.votes?.[moi.id] === 'oui' : choisis[moi.id] === 'oui'
       const mot = p.includes(moi.id) ? 'Plus de vies : gage !' : conteur === moi.id ? 'À toi de raconter !' : oui ? 'Coupable !' : 'Innocent, paraît-il.'
-      return `<h1>${mot}</h1>${g.vies && !p.includes(moi.id) ? `<p>Il te reste ${moi.vies} vie${moi.vies > 1 ? 's' : ''}.</p>` : ''}${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Phrase suivante', 'jaune') : ''}`
+      return `${portrait(moi, p.includes(moi.id) ? 'pleure' : oui ? 'stress' : 'rire')}<h1>${mot}</h1>${g.vies && !p.includes(moi.id) ? `<p>Il te reste ${moi.vies} vie${moi.vies > 1 ? 's' : ''}.</p>` : ''}${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Phrase suivante', 'jaune') : ''}`
     }
     if (g.jeu === 'qs') {
       const { elus, perdants: p, scores } = g.pref
       const n = scores[moi.id] ?? 0
       const mot = elus.includes(moi.id) ? (p.length ? 'C’est toi ! Gage !' : 'C’est toi !') : n ? `${n} voix pour toi, ça passe.` : 'Aucune voix pour toi.'
-      return `<h1>${mot}</h1>${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Question suivante', 'jaune') : ''}`
+      return `${portrait(moi, elus.includes(moi.id) ? 'choc' : 'rire')}<h1>${mot}</h1>${h ? bouton('suivante', p.length ? 'Voir le gage' : 'Question suivante', 'jaune') : ''}`
     }
     const { perdants, votes, na, nb } = g.pref
     const mien = votes?.[moi.id]
     const mot = perdants.includes(moi.id) ? 'Tu es dans la minorité : gage !' : !mien ? 'Regarde la télé.' : na === nb ? 'Égalité, personne ne prend.' : !na || !nb ? 'Tout le monde est d’accord !' : (mien === 'a') === na > nb ? 'Tu es avec la majorité.' : 'Tu es à contre-courant.'
-    return `<h1>${mot}</h1>${h ? bouton('suivante', perdants.length ? 'Voir le gage' : 'Question suivante', 'jaune') : ''}`
+    return `${portrait(moi, perdants.includes(moi.id) ? 'pleure' : 'rire')}<h1>${mot}</h1>${h ? bouton('suivante', perdants.length ? 'Voir le gage' : 'Question suivante', 'jaune') : ''}`
   },
   sanction(moi, h) {
     const p = g.pref.perdants
     return `<div class="rappel gage"><b>Gage pour ${p.map(nomDe).join(', ')}</b><p>${esc(g.pref.gage)}</p>${g.alcool ? `<p>Ou ${g.niveau + 2} gorgées.</p>` : ''}</div>${h ? bouton('suivante', "C'est fait, on continue", 'jaune') : p.includes(moi.id) ? regarde('À toi de jouer !') : ''}`
   },
-  roue: (moi) => pour(g.lanceur, moi, `<button class="lanceur" data-a="lancer"><span>Lancer<br>la roue</span></button>`, regarde(`${nomDe(g.lanceur)} va lancer la roue.`)),
-  surprise: () => regarde('Surprise ! Regarde la télé.'),
-  spin: () => regarde('Regarde la télé, ça tourne…'),
+  roue: (moi) => pour(g.lanceur, moi, `<button class="lanceur" data-a="lancer"><span>Lancer<br>la roue</span></button>`, attends(`${nomDe(g.lanceur)} va lancer la roue.`, g.lanceur)),
+  surprise: (moi) => attends('Surprise ! Regarde la télé.', moi.id, 'danse', 'choc'),
+  spin: (moi) => attends('Regarde la télé, ça tourne…', moi.id, 'tremble', 'stress'),
   choix: (moi) =>
     pour(
       choisisseur(g), moi,
       `<h1>${choisisseur(g) !== g.actif ? `Choisis pour ${nomDe(g.actif)}` : `${tonTour(g.actif, moi)} de choisir`}</h1><div class="duel">${bouton('choisir', 'Action', 'action', 'action')}${bouton('choisir', 'Vérité', 'verite', 'verite')}</div>`,
-      regarde(`${nomDe(choisisseur(g))} choisit entre action et vérité.`),
+      attends(`${nomDe(choisisseur(g))} choisit entre action et vérité.`, choisisseur(g)),
     ),
   carte(moi) {
     const c = g.carte
@@ -498,12 +547,12 @@ const PHASES = {
     return rappel + pour(g.actif, moi, chrono + bouton('fait', "C'est fait", 'jaune') + fuite + jokers, c.cible === moi.id ? regarde('Ce défi te concerne.') : '') + refus
   },
   designer: (moi) =>
-    pour(g.actif, moi, `<h1>Défi réussi ! Tu donnes un gage à qui ?</h1>${cibles('designer')}`, regarde(`${nomDe(g.actif)} choisit qui prend un gage…`)),
+    pour(g.actif, moi, `<h1>Défi réussi ! Tu donnes un gage à qui ?</h1>${cibles('designer')}`, attends(`${nomDe(g.actif)} choisit qui prend un gage…`, g.actif)),
   peine: (moi) =>
     pour(
       g.peine.qui, moi,
       `<h1>${g.peine.qui === moi.id ? 'Ton gage' : `Gage pour ${nomDe(g.peine.qui)}`}</h1>${bouton('peine', 'Prendre un gage', 'jaune', 'gage')}${bouton('peine', `Boire ${(g.niveau + 2) * g.peine.fois} gorgées`, '', 'gorgees')}`,
-      regarde(`${nomDe(g.peine.qui)} choisit : gage ou gorgées.`),
+      attends(`${nomDe(g.peine.qui)} choisit : gage ou gorgées.`, g.peine.qui, 'tremble', 'pleure'),
     ),
   vote(moi, h) {
     const { votants, ont, main } = g.vote
@@ -512,18 +561,18 @@ const PHASES = {
         ? `<h1>${nomDe(g.actif)} veut passer</h1><p>Vote à main levée. Égalité : ça passe.</p>${bouton('clore', 'Skip accepté', 'vert', 'oui')}${bouton('clore', 'Skip refusé', 'rouge', 'non')}`
         : regarde('Vote à main levée, regarde la télé.')
     const clore = h ? `<button class="lien" data-a="clore">Clore le vote (${ont.length} sur ${votants.length})</button>` : ''
-    if (g.actif === moi.id) return regarde('Le groupe décide de ton sort…') + clore
-    if (ont.includes(moi.id)) return regarde('A voté ! On attend les autres.') + clore
+    if (g.actif === moi.id) return attends('Le groupe décide de ton sort…', moi.id, 'tremble', 'stress') + clore
+    if (ont.includes(moi.id)) return attends('A voté ! On attend les autres.', moi.id) + clore
     if (!votants.includes(moi.id)) return regarde('Le vote est en cours.') + clore
     return `<h1>${nomDe(g.actif)} veut passer. Tu acceptes ?</h1><div class="duel">${bouton('voter', 'Oui, ça passe', 'vert', 'oui')}${bouton('voter', 'Non, assume', 'rouge', 'non')}</div>${clore}`
   },
-  verdict: () => regarde(g.verdict.ok ? 'Skip accepté.' : 'Skip refusé !'),
+  verdict: () => attends(g.verdict.ok ? 'Skip accepté.' : 'Skip refusé !', g.actif, g.verdict.ok ? 'danse' : 'tremble', g.verdict.ok ? 'rire' : 'pleure'),
   gage(moi) {
     const t = g.gage.type === 'gage' ? g.gage.textes.map((x) => `<p>${esc(x)}</p>`).join('') : `<p>${g.gage.n} gorgées</p>`
     return `<div class="rappel gage"><b>Gage pour ${nomDe(g.gage.qui)}</b>${t}</div>` + pour(g.gage.qui, moi, bouton('fini', "C'est fait", 'jaune'), '')
   },
   recap(moi, h) {
     const t = g.titres?.[moi.id]
-    return `<div class="moi">${avatar(moi.avatar)}</div>${t ? `<h1>${t.nom}</h1><p>${t.detail}</p>` : '<h1>Fin de la partie</h1>'}${h ? bouton('rejouer', 'Refaire une partie', 'jaune') : regarde(`${nomDe(g.hote)} peut relancer une partie.`)}`
+    return `${portrait(moi, 'rire')}${t ? `<h1>${t.nom}</h1><p>${t.detail}</p>` : '<h1>Fin de la partie</h1>'}${h ? bouton('rejouer', 'Refaire une partie', 'jaune') : regarde(`${nomDe(g.hote)} peut relancer une partie.`)}`
   },
 }
