@@ -27,6 +27,8 @@ Ouvre l'adresse `http://localhost:5173` sur le PC : c'est l'écran de la télé.
 - « Tu préfères » : `src/preferes.js` et `src/preferes-suite.js`
 - « Qui est le plus susceptible » : `src/susceptible.js` et `src/susceptible-suite.js`
 - « Je n'ai jamais » : `src/jamais.js`
+- Thèmes Soirées, Voyages, Bouffe et Boulot, tous jeux confondus : `src/themes-plus.js`
+- Questions en plus des autres thèmes, tous jeux confondus : `src/supplement.js`
 - Réglages de l'hôte et valeurs de départ : `REGLAGES` dans `src/engine.js`
 - Règles : `src/engine.js` (tests : `npm test`)
 - Personnages : `src/avatars.js`

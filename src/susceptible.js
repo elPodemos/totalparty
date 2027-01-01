@@ -1,3 +1,4 @@
+import { complete } from './ajouts.js'
 import { SUSCEPTIBLES_SUITE } from './susceptible-suite.js'
 
 // « Qui est le plus susceptible de… » : thème > niveau (soft, modéré, hot) > fins de phrase.
@@ -39,6 +40,8 @@ const PREMIER = {
   ],
 }
 
-export const SUSCEPTIBLES = Object.fromEntries(
+const base = Object.fromEntries(
   Object.entries(PREMIER).map(([t, niveaux]) => [t, niveaux.map((l, i) => [...l, ...SUSCEPTIBLES_SUITE[t][i]])]),
 )
+
+export const SUSCEPTIBLES = complete(base, 'qs')

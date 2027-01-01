@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { ouvreTele, adresse } from './net/index.js'
-import { ames, applique, attendus, choisisseur, etatPublic, joueur, JEUX, nouvellePartie, reglagesDe, remplit, tempsEcoule, MAX_JOUEURS, TEMPS_VOTE, VERSION, votesSecrets } from './engine.js'
+import { aGarder, ames, applique, attendus, choisisseur, etatPublic, joueur, JEUX, nouvellePartie, remplit, reprend, tempsEcoule, MAX_JOUEURS, TEMPS_VOTE, VERSION, votesSecrets } from './engine.js'
 import { NIVEAUX, SURPRISES, THEMES } from './contenu.js'
 import { avatar, couleur, dessin } from './avatars.js'
 import { coupe, debloque, sonActif, sons } from './son.js'
@@ -99,7 +99,7 @@ async function ouvre(neuf) {
 
 async function cree() {
   for (let essai = 0; ; essai++) {
-    g = nouvellePartie(Array.from({ length: 4 }, () => LETTRES[Math.floor(Math.random() * LETTRES.length)]).join(''), lis('tp-reglages'))
+    g = nouvellePartie(Array.from({ length: 4 }, () => LETTRES[Math.floor(Math.random() * LETTRES.length)]).join(''), reprend(lis('tp-reglages')))
     try {
       return await ouvre(true)
     } catch (e) {
@@ -122,7 +122,7 @@ function joue(m) {
   const ev = applique(g, m, { now: Date.now(), rand: Math.random, vus, enLigne })
   if (m.t !== 'reaction') publie()
   if (['choisir', 'refuser', 'gage', 'peine', 'gagnant', 'designer', 'demarrer', 'suivante'].includes(m.t)) garde('tp-vus', [...vus])
-  if (m.t === 'demarrer') garde('tp-reglages', reglagesDe(g)) // repris au prochain salon
+  if (m.t === 'demarrer') garde('tp-reglages', aGarder(g)) // repris au prochain salon
   ev.forEach(anime)
 }
 

@@ -1,3 +1,4 @@
+import { complete } from './ajouts.js'
 import { PREFERES_SUITE } from './preferes-suite.js'
 
 // « Tu préfères » : thème > niveau (soft, modéré, hot) > liste de "choix A | choix B".
@@ -39,6 +40,8 @@ const PREMIER = {
   ],
 }
 
-export const PREFERES = Object.fromEntries(
+const base = Object.fromEntries(
   Object.entries(PREMIER).map(([t, niveaux]) => [t, niveaux.map((l, i) => [...l, ...PREFERES_SUITE[t][i]])]),
 )
+
+export const PREFERES = complete(base, 'tp')

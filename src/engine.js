@@ -44,6 +44,16 @@ export const REGLAGES = {
 const VALEURS = { jeu: JEUX.map((j) => j.id), mode: ['un', 'tous'], niveau: [0, 1, 2], duree: DUREES, surprises: [0, 1, 2], jokers: [0, 1, 2, 3], vies: [0, 3, 5, 10] }
 const LISTES = { themes: THEMES, typesSurprise: SURPRISES, typesJoker: JOKERS }
 export const reglagesDe = (g) => Object.fromEntries(Object.keys(REGLAGES).map((k) => [k, g[k]]))
+
+// Réglages gardés d'une soirée à l'autre. Un thème ajouté au jeu depuis arrive coché.
+const ANCIENS = ['amour', 'honte', 'potes', 'tel', 'talents', 'absurde', 'secrets'] // avant que « connus » soit noté
+export const aGarder = (g) => ({ ...reglagesDe(g), connus: THEMES.map((t) => t.id) })
+export function reprend(gardes) {
+  if (!gardes) return {}
+  const { connus = ANCIENS, ...r } = gardes
+  if (r.themes) r.themes = THEMES.map((t) => t.id).filter((id) => r.themes.includes(id) || !connus.includes(id))
+  return r
+}
 const CHANCE = [0, 0.2, 0.45]
 export const EMOJIS = ['😂', '😱', '🔥', '👏', '🙈', '🍅']
 

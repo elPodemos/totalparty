@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nouvellePartie, applique, etatPublic, remplit, cartes, joueur, tempsEcoule } from '../src/engine.js'
+import { nouvellePartie, applique, etatPublic, remplit, cartes, joueur, tempsEcoule, aGarder, reprend } from '../src/engine.js'
 import { CONTENU, DUELS, THEMES, GAGES } from '../src/contenu.js'
 import { AVATARS } from '../src/avatars.js'
 
@@ -28,21 +28,21 @@ function partie(n, { mode = 'tous', graine = 7, reglages = {} } = {}) {
   return { g, ctx, fais, jusquaCarte }
 }
 
-test('contenu : 16 cartes partout, aucun doublon, balises valides', () => {
+test('contenu : assez de cartes partout, aucun doublon, balises valides', () => {
   const tout = []
   for (const t of THEMES)
     for (const n of [0, 1, 2])
       for (const k of ['v', 'a']) {
-        assert.equal(CONTENU[t.id][n][k].length, 16, `${t.id} ${n} ${k}`)
+        assert.ok(CONTENU[t.id][n][k].length >= 12, `${t.id} ${n} ${k}`)
         tout.push(...CONTENU[t.id][n][k])
       }
-  assert.equal(new Set(tout).size, 672)
+  assert.equal(new Set(tout).size, tout.length)
   for (const c of tout) {
     assert.match(c, /^[^|]+(\|\d+)?$/)
     assert.ok(!/[{}]/.test(c.replaceAll('{j}', '')), c)
   }
-  for (const n of DUELS) assert.equal(n.length, 8) || n.forEach((d) => assert.ok(d.includes('{j}'), d))
-  assert.equal(GAGES.length, 30)
+  for (const n of DUELS) assert.equal(n.length, 12) || n.forEach((d) => assert.ok(d.includes('{j}'), d))
+  assert.equal(new Set(GAGES).size, 42)
   assert.equal(new Set(AVATARS.map((a) => a.id)).size, 20)
 })
 
@@ -370,8 +370,8 @@ import { PREFERES } from '../src/preferes.js'
 import { ames } from '../src/engine.js'
 
 test('tu préfères : contenu complet', () => {
-  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(PREFERES[t.id][n].length, 18); return PREFERES[t.id][n] }))
-  assert.equal(new Set(tout).size, 378)
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.ok(PREFERES[t.id][n].length >= 16); return PREFERES[t.id][n] }))
+  assert.equal(new Set(tout).size, tout.length)
   for (const q of tout) assert.equal(q.split(' | ').length, 2, q)
   for (const x of GAGES_TP) assert.ok(!/\btours?\b(?! de la pièce)|roue|ce défi/.test(x), x)
 })
@@ -446,8 +446,8 @@ const qs = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'qs', ...o.reglages
 const designe = (p, s) => [...s].forEach((c, i) => p.fais({ t: 'preferer', tel: 't' + i, id: p.g.joueurs[i].id, val: p.g.joueurs[+c]?.id }))
 
 test('susceptible : contenu complet', () => {
-  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(SUSCEPTIBLES[t.id][n].length, 30, t.id + n); return SUSCEPTIBLES[t.id][n] }))
-  assert.equal(new Set(tout).size, 630)
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.ok(SUSCEPTIBLES[t.id][n].length >= 20, t.id + n); return SUSCEPTIBLES[t.id][n] }))
+  assert.equal(new Set(tout).size, tout.length)
   for (const x of tout) assert.ok(!/[|{]|\?$/.test(x) && x.length < 75, x)
 })
 
@@ -506,8 +506,8 @@ const jj = (n, o = {}) => partie(n, { ...o, reglages: { jeu: 'jj', ...o.reglages
 const avoue = (p, s) => [...s].forEach((c, i) => p.fais({ t: 'preferer', tel: 't' + i, id: p.g.joueurs[i].id, val: c === 'o' ? 'oui' : 'non' }))
 
 test('je n’ai jamais : contenu complet', () => {
-  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.equal(JAMAIS[t.id][n].length, 24); return JAMAIS[t.id][n] }))
-  assert.equal(new Set(tout).size, 504)
+  const tout = THEMES.flatMap((t) => [0, 1, 2].flatMap((n) => { assert.ok(JAMAIS[t.id][n].length >= 20); return JAMAIS[t.id][n] }))
+  assert.equal(new Set(tout).size, tout.length)
 })
 
 test('je n’ai jamais : vies, gage à zéro puis vies rendues, conteur', () => {
@@ -547,4 +547,15 @@ test('je n’ai jamais : sans vies et anonyme, un seul téléphone', () => {
   assert.equal(p.g.pref.conteur, null)
   p.fais({ t: 'terminer', tel: 't0' })
   assert.equal(p.g.phase, 'recap')
+})
+
+test('réglages gardés : un nouveau thème arrive coché, un thème décoché le reste', () => {
+  const nouveaux = ['soirees', 'voyages', 'bouffe', 'boulot']
+  assert.deepEqual(reprend({ themes: ['amour'] }).themes, ['amour', ...nouveaux])
+  const { g } = partie(2)
+  g.themes = ['amour', 'bouffe']
+  const r = reprend(aGarder(g))
+  assert.deepEqual(r.themes, ['amour', 'bouffe'])
+  assert.ok(!('connus' in r))
+  assert.deepEqual(reprend(null), {})
 })

@@ -1,6 +1,8 @@
+import { complete } from './ajouts.js'
+
 // « Je n'ai jamais… » : thème > niveau (soft, modéré, hot) > suites de phrase.
 // Attention : la phrase commence par « Je n'ai jamais », donc uniquement des verbes avec « avoir ».
-export const JAMAIS = {
+const base = {
   amour: [
     ["écrit une lettre d'amour", "pleuré devant une comédie romantique", "eu un crush sur un prof", "reçu de fleurs", "offert un cadeau raté à un amoureux", "cru au coup de foudre", "oublié un anniversaire de couple", "fait de déclaration en chanson", "eu deux rendez-vous le même jour", "aimé quelqu'un sans le lui dire", "gardé un objet d'un ex", "eu un crush sur un personnage de dessin animé", "mangé seul au restaurant à la Saint-Valentin", "fait un long trajet pour voir quelqu'un une heure", "dit « je t'aime » en premier", "eu un amoureux en maternelle", "imaginé mon mariage dans les détails", "fait semblant d'aimer un plat pour séduire", "eu un rendez-vous dans un fast-food", "porté un t-shirt assorti à quelqu'un", "donné un surnom ridicule à quelqu'un", "eu le cœur brisé", "eu un amour de vacances", "rougi devant mon crush"],
     ["largué quelqu'un par message", "ghosté quelqu'un", "eu de plan pour rendre un ex jaloux", "menti sur mon profil de rencontre", "embrassé l'ex d'un pote", "dit « je t'aime » sans le penser", "fouillé le téléphone d'un partenaire", "eu un crush sur quelqu'un de déjà pris", "quitté un rendez-vous en plein milieu", "recontacté un ex en étant ivre", "fait une crise de jalousie en public", "stalké un ex plus d'une heure", "eu deux relations en même temps", "embrassé quelqu'un pour un pari", "simulé un appel d'urgence pour fuir un rencard", "regretté une rupture", "pardonné une tromperie", "présenté quelqu'un à mes parents trop vite", "eu un crush sur quelqu'un de cette pièce", "détesté la famille d'un partenaire", "menti sur mon nombre d'ex", "pleuré pour quelqu'un qui n'en valait pas la peine", "embrassé quelqu'un dont j'ignorais le prénom", "repris un ex deux fois"],
@@ -37,3 +39,5 @@ export const JAMAIS = {
     ["eu une aventure que personne ne connaît", "menti sur mon nombre de conquêtes", "fantasmé sur quelqu'un d'interdit", "caché un objet coquin", "couché avec quelqu'un et tout nié ensuite", "eu envie de tromper quelqu'un", "avoué un fantasme", "réalisé un fantasme", "été l'amant ou la maîtresse de quelqu'un", "pensé à quelqu'un d'autre pendant", "regardé quelqu'un se déshabiller par accident", "eu un plan à trois", "refusé un plan à trois", "embrassé quelqu'un en étant en couple", "eu un rendez-vous secret à l'hôtel", "couché avec quelqu'un pour oublier quelqu'un", "eu de secret coquin avec quelqu'un d'ici", "fait l'amour chez mes parents", "fait l'amour au travail", "failli être surpris", "gardé un souvenir d'une nuit torride", "eu un crush sur un membre de ma belle-famille", "menti ce soir sur un sujet coquin", "dormi nu chez quelqu'un que je connaissais à peine"],
   ],
 }
+
+export const JAMAIS = complete(base, 'jj')

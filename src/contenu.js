@@ -1,6 +1,8 @@
-import { SUITE } from './contenu-suite.js'
+import { complete } from './ajouts.js'
+import { DUELS as PREMIERS_DUELS, SUITE } from './contenu-suite.js'
+import { DUELS_PLUS, GAGES_PLUS } from './supplement.js'
 
-export { DUELS } from './contenu-suite.js'
+export const DUELS = PREMIERS_DUELS.map((l, i) => [...l, ...DUELS_PLUS[i]])
 
 // Tout le contenu du jeu (la suite des cartes et les duels sont dans contenu-suite.js). {j} = un autre joueur tiré au hasard. "|30" = chrono de 30 secondes.
 // Pour ajouter une carte : une ligne de plus dans v (vérités) ou a (actions).
@@ -18,6 +20,10 @@ export const THEMES = [
   { id: 'talents', nom: 'Talents et imitations' },
   { id: 'absurde', nom: 'Absurde' },
   { id: 'secrets', nom: 'Secrets' },
+  { id: 'soirees', nom: 'Soirées' },
+  { id: 'voyages', nom: 'Voyages' },
+  { id: 'bouffe', nom: 'Bouffe' },
+  { id: 'boulot', nom: 'Boulot' },
 ]
 
 export const SURPRISES = [
@@ -512,12 +518,10 @@ const PREMIER = {
   ],
 }
 
-export const CONTENU = Object.fromEntries(
-  THEMES.map(({ id }) => [
-    id,
-    PREMIER[id].map((n, i) => ({ v: [...n.v, ...SUITE[id][i].v], a: [...n.a, ...SUITE[id][i].a] })),
-  ]),
-)
+const base = (cle) => Object.fromEntries(Object.keys(PREMIER).map((t) => [t, PREMIER[t].map((n, i) => [...n[cle], ...SUITE[t][i][cle]])]))
+const verites = complete(base('v'), 'v')
+const actions = complete(base('a'), 'a')
+export const CONTENU = Object.fromEntries(THEMES.map(({ id }) => [id, verites[id].map((v, i) => ({ v, a: actions[id][i] }))]))
 
 export const GAGES = [
   'Parle à la troisième personne jusqu\'à ton prochain tour.',
@@ -550,6 +554,7 @@ export const GAGES = [
   'Lève la main et demande la permission avant de parler, jusqu\'à ton prochain tour.',
   'Danse la macarena en entier, sans musique.',
   'Salue la télé comme si c\'était la reine à chaque nouveau tour, trois fois.',
+  ...GAGES_PLUS,
 ]
 
 // Dans « Tu préfères » il n'y a ni tour ni roue : on compte en questions.
